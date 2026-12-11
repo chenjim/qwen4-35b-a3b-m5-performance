@@ -1,0 +1,462 @@
+{
+ "source": "/Users/chen/Library/Logs/mlx-serve.log",
+ "solo_streaming_0019": {
+  "window_lines": "22800-23000",
+  "requests": 10,
+  "completion_tokens": 9896,
+  "decode_tps": {
+   "min": 136.3,
+   "p25": 149.15,
+   "p50": 180.05,
+   "p75": 198.6,
+   "max": 262.7
+  },
+  "prefill_tps": {
+   "p50": 2641.0,
+   "max": 6658.3
+  },
+  "cold_prefill": 0,
+  "warm_prefill": 10,
+  "p50_prompt": 61280.5,
+  "max_prompt": 67905,
+  "p50_cache_hit": 99.0
+ },
+ "streaming_overall_pre_tune": {
+  "window_lines": "1-30000",
+  "requests": 548,
+  "completion_tokens": 792943,
+  "decode_tps": {
+   "min": 7.0,
+   "p25": 43.88,
+   "p50": 133.9,
+   "p75": 178.95,
+   "max": 377.7
+  },
+  "prefill_tps": {
+   "p50": 2736.95,
+   "max": 10811.1
+  },
+  "cold_prefill": 20,
+  "warm_prefill": 528,
+  "p50_prompt": 67086.5,
+  "max_prompt": 169436,
+  "p50_cache_hit": 99.0
+ },
+ "busy_post_tune": {
+  "window_lines": "103000-109000",
+  "requests": 153,
+  "completion_tokens": 138309,
+  "decode_tps": {
+   "min": 8.9,
+   "p25": 12.1,
+   "p50": 14.6,
+   "p75": 17.3,
+   "max": 47.7
+  },
+  "prefill_tps": {
+   "p50": 6793.0,
+   "max": 8016.0
+  },
+  "cold_prefill": 75,
+  "warm_prefill": 78,
+  "p50_prompt": 32812.0,
+  "max_prompt": 73315,
+  "p50_cache_hit": 80.0
+ },
+ "solo_requests": [
+  {
+   "line": 22815,
+   "prompt": 55469,
+   "completion": 365,
+   "elapsed_ms": null,
+   "prefill_tps": 757.0,
+   "cached": 55392,
+   "decode_tps": 201.8,
+   "streamed": true
+  },
+  {
+   "line": 22840,
+   "prompt": 56113,
+   "completion": 2037,
+   "elapsed_ms": null,
+   "prefill_tps": 2151.3,
+   "cached": 55836,
+   "decode_tps": 177.5,
+   "streamed": true
+  },
+  {
+   "line": 22858,
+   "prompt": 58688,
+   "completion": 1466,
+   "elapsed_ms": null,
+   "prefill_tps": 3436.8,
+   "cached": 58151,
+   "decode_tps": 189.0,
+   "streamed": true
+  },
+  {
+   "line": 22874,
+   "prompt": 60319,
+   "completion": 247,
+   "elapsed_ms": null,
+   "prefill_tps": 1382.3,
+   "cached": 60154,
+   "decode_tps": 214.0,
+   "streamed": true
+  },
+  {
+   "line": 22891,
+   "prompt": 60948,
+   "completion": 339,
+   "elapsed_ms": null,
+   "prefill_tps": 2745.8,
+   "cached": 60568,
+   "decode_tps": 262.7,
+   "streamed": true
+  },
+  {
+   "line": 22908,
+   "prompt": 61613,
+   "completion": 1298,
+   "elapsed_ms": null,
+   "prefill_tps": 2536.2,
+   "cached": 61287,
+   "decode_tps": 149.0,
+   "streamed": true
+  },
+  {
+   "line": 22930,
+   "prompt": 62958,
+   "completion": 734,
+   "elapsed_ms": null,
+   "prefill_tps": 418.5,
+   "cached": 62913,
+   "decode_tps": 137.4,
+   "streamed": true
+  },
+  {
+   "line": 22953,
+   "prompt": 63715,
+   "completion": 1300,
+   "elapsed_ms": null,
+   "prefill_tps": 4326.3,
+   "cached": 62927,
+   "decode_tps": 136.3,
+   "streamed": true
+  },
+  {
+   "line": 22972,
+   "prompt": 65040,
+   "completion": 209,
+   "elapsed_ms": null,
+   "prefill_tps": 6029.2,
+   "cached": 63684,
+   "decode_tps": 149.6,
+   "streamed": true
+  },
+  {
+   "line": 22992,
+   "prompt": 67905,
+   "completion": 1901,
+   "elapsed_ms": null,
+   "prefill_tps": 6658.3,
+   "cached": 65251,
+   "decode_tps": 182.6,
+   "streamed": true
+  }
+ ],
+ "busy_slowest": [
+  {
+   "line": 107272,
+   "prompt": 48608,
+   "completion": 8916,
+   "elapsed_ms": 703603,
+   "prefill_tps": 6736.2,
+   "cached": null,
+   "decode_tps": 16.6,
+   "streamed": false
+  },
+  {
+   "line": 107936,
+   "prompt": 45412,
+   "completion": 8397,
+   "elapsed_ms": 607659,
+   "prefill_tps": 6812.5,
+   "cached": null,
+   "decode_tps": 18.1,
+   "streamed": false
+  },
+  {
+   "line": 105463,
+   "prompt": 43929,
+   "completion": 5411,
+   "elapsed_ms": 510239,
+   "prefill_tps": 7235.8,
+   "cached": null,
+   "decode_tps": 13.9,
+   "streamed": false
+  },
+  {
+   "line": 104809,
+   "prompt": 43929,
+   "completion": 6029,
+   "elapsed_ms": 496780,
+   "prefill_tps": 6710.5,
+   "cached": null,
+   "decode_tps": 15.7,
+   "streamed": false
+  },
+  {
+   "line": 104250,
+   "prompt": 73315,
+   "completion": 6004,
+   "elapsed_ms": 490703,
+   "prefill_tps": 7096.2,
+   "cached": null,
+   "decode_tps": 16.7,
+   "streamed": false
+  },
+  {
+   "line": 105027,
+   "prompt": 34664,
+   "completion": 5378,
+   "elapsed_ms": 465014,
+   "prefill_tps": 6868.7,
+   "cached": null,
+   "decode_tps": 15.0,
+   "streamed": false
+  },
+  {
+   "line": 106253,
+   "prompt": 46186,
+   "completion": 4348,
+   "elapsed_ms": 402775,
+   "prefill_tps": 7218.5,
+   "cached": null,
+   "decode_tps": 14.5,
+   "streamed": false
+  },
+  {
+   "line": 105747,
+   "prompt": 46186,
+   "completion": 4249,
+   "elapsed_ms": 398925,
+   "prefill_tps": 6655.6,
+   "cached": null,
+   "decode_tps": 13.9,
+   "streamed": false
+  }
+ ],
+ "mtp_spec": [
+  {
+   "line": 98092,
+   "attempts": 12,
+   "accepts": 52,
+   "tokens_per_round": 4.33,
+   "draft_accept_pct": 86.7,
+   "depth": 6,
+   "round_ms": 17.7
+  },
+  {
+   "line": 98106,
+   "attempts": 12,
+   "accepts": 52,
+   "tokens_per_round": 4.33,
+   "draft_accept_pct": 86.7,
+   "depth": 6,
+   "round_ms": 21.78
+  },
+  {
+   "line": 98127,
+   "attempts": 12,
+   "accepts": 52,
+   "tokens_per_round": 4.33,
+   "draft_accept_pct": 86.7,
+   "depth": 6,
+   "round_ms": 22.05
+  },
+  {
+   "line": 98132,
+   "attempts": 12,
+   "accepts": 52,
+   "tokens_per_round": 4.33,
+   "draft_accept_pct": 86.7,
+   "depth": 6,
+   "round_ms": 20.8
+  },
+  {
+   "line": 98192,
+   "attempts": 2,
+   "accepts": 5,
+   "tokens_per_round": 2.5,
+   "draft_accept_pct": 50.0,
+   "depth": 6,
+   "round_ms": 26.64
+  },
+  {
+   "line": 98197,
+   "attempts": 2,
+   "accepts": 5,
+   "tokens_per_round": 2.5,
+   "draft_accept_pct": 50.0,
+   "depth": 6,
+   "round_ms": 17.22
+  },
+  {
+   "line": 98205,
+   "attempts": 2,
+   "accepts": 5,
+   "tokens_per_round": 2.5,
+   "draft_accept_pct": 50.0,
+   "depth": 6,
+   "round_ms": 37.25
+  },
+  {
+   "line": 101258,
+   "attempts": 7,
+   "accepts": 5,
+   "tokens_per_round": 0.71,
+   "draft_accept_pct": 27.8,
+   "depth": 6,
+   "round_ms": 14.51
+  },
+  {
+   "line": 102863,
+   "attempts": 6,
+   "accepts": 21,
+   "tokens_per_round": 3.5,
+   "draft_accept_pct": 67.7,
+   "depth": 6,
+   "round_ms": 76.78
+  },
+  {
+   "line": 103008,
+   "attempts": 5,
+   "accepts": 20,
+   "tokens_per_round": 4.0,
+   "draft_accept_pct": 74.1,
+   "depth": 6,
+   "round_ms": 28.32
+  },
+  {
+   "line": 109047,
+   "attempts": 27,
+   "accepts": 74,
+   "tokens_per_round": 2.74,
+   "draft_accept_pct": 75.5,
+   "depth": 6,
+   "round_ms": 19.47
+  },
+  {
+   "line": 109062,
+   "attempts": 49,
+   "accepts": 141,
+   "tokens_per_round": 2.88,
+   "draft_accept_pct": 72.7,
+   "depth": 6,
+   "round_ms": 16.36
+  }
+ ],
+ "cache_reuse": [
+  {
+   "line": 108642,
+   "reused": 40960,
+   "total": 49022
+  },
+  {
+   "line": 108682,
+   "reused": 24576,
+   "total": 33746
+  },
+  {
+   "line": 108797,
+   "reused": 40960,
+   "total": 53181
+  },
+  {
+   "line": 108828,
+   "reused": 32768,
+   "total": 37785
+  },
+  {
+   "line": 108986,
+   "reused": 487,
+   "total": 518
+  },
+  {
+   "line": 109004,
+   "reused": 32768,
+   "total": 41285
+  },
+  {
+   "line": 109091,
+   "reused": 32768,
+   "total": 43861
+  },
+  {
+   "line": 109684,
+   "reused": 24576,
+   "total": 39711
+  },
+  {
+   "line": 109798,
+   "reused": 32768,
+   "total": 45046
+  },
+  {
+   "line": 109831,
+   "reused": 24576,
+   "total": 28774
+  },
+  {
+   "line": 109858,
+   "reused": 24576,
+   "total": 30792
+  },
+  {
+   "line": 109881,
+   "reused": 40960,
+   "total": 48044
+  },
+  {
+   "line": 109910,
+   "reused": 24576,
+   "total": 32877
+  },
+  {
+   "line": 110044,
+   "reused": 24576,
+   "total": 34881
+  },
+  {
+   "line": 110356,
+   "reused": 24576,
+   "total": 37130
+  },
+  {
+   "line": 110392,
+   "reused": 32768,
+   "total": 40974
+  },
+  {
+   "line": 110421,
+   "reused": 32768,
+   "total": 44463
+  },
+  {
+   "line": 110449,
+   "reused": 40960,
+   "total": 46848
+  },
+  {
+   "line": 110491,
+   "reused": 40960,
+   "total": 51303
+  },
+  {
+   "line": 110536,
+   "reused": 49152,
+   "total": 54172
+  }
+ ]
+}

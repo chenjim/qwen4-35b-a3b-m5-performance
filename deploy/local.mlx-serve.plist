@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>local.mlx-serve</string>
+  <key>UserName</key><string>chen</string>
+  <key>GroupName</key><string>staff</string>
+  <key>ProgramArguments</key><array>
+    <string>/opt/homebrew/bin/mlx-serve</string>
+    <string>serve</string>
+    <string>--model</string><string>/Users/chen/.mlx-serve/models/ddalcu/Qwen4-35B-A3B-MLX-Serve-8bit</string>
+    <string>--mtp</string>
+    <string>--kv-quant</string><string>8</string>
+    <string>--mtp-head-kv-quant</string>
+    <string>--prefix-cache-mem</string><string>60GB</string>
+    <string>--prefix-cache-disk</string><string>50GB</string>
+    <string>--prefix-cache-entries</string><string>64</string>
+    <string>--prefill-decode-share</string><string>0.5</string>
+    <!-- --prefill-chunk 只是上限，不是实际值：Qwen4 这类 MoE 模型会被自动收紧到 8192；
+         设 16384 不会把实际 prefill chunk 放大（日志里 ssm-cp 按 8192 递增、prefill width 上限 8192）。 -->
+    <string>--prefill-chunk</string><string>16384</string>
+    <string>--host</string><string>0.0.0.0</string>
+    <string>--port</string><string>11234</string>
+  </array>
+  <key>EnvironmentVariables</key><dict>
+    <key>HOME</key><string>/Users/chen</string>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>HF_ENDPOINT</key><string>https://hf-mirror.com</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>30</integer>
+  <key>StandardOutPath</key><string>/Users/chen/Library/Logs/mlx-serve.log</string>
+  <key>StandardErrorPath</key><string>/Users/chen/Library/Logs/mlx-serve.log</string>
+</dict></plist>

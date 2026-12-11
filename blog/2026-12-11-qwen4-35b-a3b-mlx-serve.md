@@ -1,0 +1,290 @@
+# Qwen4-35B-A3B 单机部署实录：MTP、KV 量化、前缀缓存与并发的真相
+
+> 测试机：Mac Studio（Apple M5 Ultra，36 核 CPU / 80 核 GPU，256 GB 统一内存，macOS 27.2.1）
+> 模型：`ddalcu/Qwen4-35B-A3B-MLX-Serve-8bit`（磁盘 56.6 GB）
+> 运行时：mlx-serve 26.12.2 (fast) / MLX 0.33.0
+> 原始数据与脚本：本仓库 `data/`、`scripts/`
+
+## 一、结论先行
+
+这台机器上，Qwen4-35B-A3B 的 8bit 包 + MTP 已经能提供相当可用的本地推理：
+
+- **单流、60k 上下文、99% 前缀命中**：首字大多 0.1–0.2 s，decode 中位数 **180 t/s**（范围 136–263）。
+- **1M 上下文可用**：一次 1,048,462 token 的请求 218.7 s 跑完，首尾埋针全部命中（2026-12-10 实测）。
+- **KV 8bit 很划算**：KV 占用从约 39.8 GB 降到 2.1 GB（空闲）/ 5–12 GB（有会话），可用内存从 65 GB 回到 150 GB 以上。
+- **并发不是线性的**：hindsight refresh 的后台高峰窗口内完成 153 条请求，decode 中位数只有 **14.6 t/s**；单条 8,916 token 的请求跑了 703.6 s。
+- **JSON schema 是并发杀手**：带 grammar 的请求全部走 `slot serial: grammar` 串行槽，不参与批解码。
+- **`--prefill-chunk 16384` 实际无效**：它只是上限，模型会自动收紧到 8192，已在 plist 里加注释。
+
+一句话：**单流很快，长上下文能跑，内存调优有效；但一张 GPU 的并发能力有限，hindsight refresh 这类后台批量任务会把交互拖慢。**
+
+## 二、机器、模型与运行时
+
+```
+Mac Studio (Mac17,15)
+Apple M5 Ultra：36 核 CPU（12 Super + 24 Performance），80 核 GPU
+256 GB 统一内存，2 TB SSD
+macOS 27.2.1 (26B131)
+
+mlx-serve 26.12.2 (fast)
+MLX 0.33.0
+```
+
+模型是 `ddalcu/Qwen4-35B-A3B-MLX-Serve-8bit`：
+
+- 40 层 `qwen4_moe`，35B 总参数、3B 激活；
+- 8bit affine（group 64），router 和视觉塔保持 bf16；
+- 1M token 上下文，支持图片/视频输入；
+- 自带 1 层 MTP 头（约 0.9 GB，8bit）；
+- 20.3 GB 的 n-gram（Engram）表，mmap 在 CPU 侧按 token 读取。
+
+选 8bit 而不是 4bit，是为了工具调用、JSON 输出和长链推理的稳定性。256 GB 内存足够，没必要用质量换显存。
+
+## 三、部署：一个 LaunchDaemon + 一个网关渠道
+
+服务由系统级 LaunchDaemon 托管，开机自启、崩溃自动拉起：
+
+```xml
+<key>ProgramArguments</key><array>
+  <string>/opt/homebrew/bin/mlx-serve</string>
+  <string>serve</string>
+  <string>--model</string><string>/Users/chen/.mlx-serve/models/ddalcu/Qwen4-35B-A3B-MLX-Serve-8bit</string>
+  <string>--mtp</string>
+  <string>--kv-quant</string><string>8</string>
+  <string>--mtp-head-kv-quant</string>
+  <string>--prefix-cache-mem</string><string>60GB</string>
+  <string>--prefix-cache-disk</string><string>50GB</string>
+  <string>--prefix-cache-entries</string><string>64</string>
+  <string>--prefill-decode-share</string><string>0.5</string>
+  <!-- 仅为上限：Qwen4 这类 MoE 会被自动收紧到 8192 -->
+  <string>--prefill-chunk</string><string>16384</string>
+  <string>--host</string><string>0.0.0.0</string>
+  <string>--port</string><string>11234</string>
+</array>
+```
+
+完整文件在 `deploy/local.mlx-serve.plist`。
+
+对外通过 new-api 暴露为 OpenAI 兼容渠道：
+
+- 渠道 #4「Mac-Qwen4」，OpenAI 协议，`http://<mac>:11234`；
+- 模型别名 `qwen4-35b-a3b`，映射到 `ddalcu/Qwen4-35B-A3B-MLX-Serve-8bit`；
+- 优先级 100，独占本机模型流量；
+- 客户端（OpenCode）侧 `limit.context` 是 307,200，`limit.output` 65,536（与服务端 `agent_budget.output` 一致）。
+
+为什么客户端只给约 300k：1M 能跑，但一次 1M 请求的 body 有 5.17 MB，耗时 218.7 s，日常 agent 会话用不到，限制住可以避免误用和超时。
+
+## 四、基线：单流到底多快
+
+先看一组干净的单流数据：2026-12-11 00:19，单个 OpenCode agent，流式，60k 上下文，间隔数秒，前缀缓存命中约 99%。
+
+| prompt | cached | 命中率 | completion | decode t/s |
+|---:|---:|---:|---:|---:|
+| 55,469 | 55,392 | 99.9% | 365 | 201.8 |
+| 56,113 | 55,836 | 99.5% | 2,037 | 177.5 |
+| 58,688 | 58,151 | 99.1% | 1,466 | 189.0 |
+| 60,319 | 60,154 | 99.7% | 247 | 214.0 |
+| 60,948 | 60,568 | 99.4% | 339 | 262.7 |
+| 61,613 | 61,287 | 99.5% | 1,298 | 149.0 |
+| 62,958 | 62,913 | 99.9% | 734 | 137.4 |
+| 63,715 | 62,927 | 98.8% | 1,300 | 136.3 |
+| 65,040 | 63,684 | 97.9% | 209 | 149.6 |
+| 67,905 | 65,251 | 96.1% | 1,901 | 182.6 |
+
+汇总：10 条请求，decode 中位数 **180.1 t/s**，范围 136.3–262.7；缓存命中率中位数 **99.0%**，剩余 prefill 几十到两千多 token（多数在几百以内），首字大多 0.1–0.2 s。
+
+作为对照，模型作者 README 在 M5 Ultra 上的数字是：2k–8k 上下文 decode 118–127 t/s，2k 首轮 prefill 2,994 t/s，开 MTP 后代码 202–233 t/s、散文 175 t/s。本机单流数据与这个量级一致。
+
+再看大范围：调优前所有流式请求（548 条，含并发时段）decode 中位数 133.9 t/s，p75 179 t/s，最大 377.7 t/s。**单流和并发混在一起时，中位数会被拉到 130 左右**，这也是后面要解释的。
+
+## 五、MTP：值不值
+
+MTP（Multi-Token Prediction）是模型自带的一个小预测头：每轮先草拟最多 6 个 token，主干做一次前向一起验证，猜对的直接采用，猜错的按概率重采样。
+
+- 贪心解码下输出**逐字节相同**；
+- 采样解码下输出分布**数学等价**；
+- 代价是多 0.9 GB 头和一轮 verify 计算。
+
+官方 8bit 包的 A/B（M5 Ultra，贪心，400 token 代码答案）：
+
+| | decode t/s | 草稿接受率 |
+|---|---:|---:|
+| 关 MTP | 136–141 | — |
+| 开 MTP | **202–233** | 68% |
+| 开 MTP，散文 | 175（关时 130） | 44% |
+
+本机日志里的 `[spec-stats]` 覆盖了不同内容：
+
+| 接受率 | 每轮 token | 备注 |
+|---:|---:|---|
+| 86.7% | 4.33 | 短上下文、重复性内容 |
+| 75.5% | 2.74 | 长上下文 |
+| 74.1% | 4.00 | 32–64k |
+| 72.7% | 2.88 | 长上下文 |
+| 67.7% | 3.50 | 32–64k |
+| 50.0% | 2.50 | 中等 |
+| 27.8% | 0.71 | 新颖内容，基本没赚到 |
+
+结论：**MTP 值得开**，尤其是代码编辑、引用、agent 循环这类“后面内容可预测”的场景；接受率低时它自己的控制器会降深度甚至临时退回串行，不会硬亏。
+
+需要绝对保真时，请求体里 `"enable_mtp": false` 可以单条关闭；全局开关是 `--no-mtp`。另外，官方还有两个**有损**的接受判据开关 `--mtp-typical` / `--mtp-tokenv3`，能进一步提接受率，但输出不再逐字节等价，本机没有启用。
+
+## 六、KV 量化：省内存，也有代价
+
+这是这次调优里收益最直接的一项。
+
+Qwen4 的 KV 在 f16 下约 **3.6 GB / 64k token**，1M 上下文理论上是 57 GB 量级。`--kv-quant 8` 把 K/V 压到 affine 8bit（group 64），理论减半。
+
+实测 `/props` 的 `memory.kv_cache_bytes`：
+
+| 时间点 | 配置 | KV 占用 | 可用内存 |
+|---|---|---:|---:|
+| 调优前 | KV 不量化，1M 上下文 | 39.8 GB | 65.5 GB |
+| 调优后重启，空闲 | `--kv-quant 8` | 2.1 GB | 151.7 GB |
+| 承载会话后 | `--kv-quant 8` | 5.0–12.0 GB | 135–153 GB |
+
+**代价**：KV 量化是 lossy 的。K/V 有微小误差，不是逐字节等价。我做了一个 34.8k token 的对照：同一提示，默认 kv8 vs 请求级 `"kv_quant": "off"`，贪心输出逐字相同（访问码和算术都对）。但这只是一个样本，不能证明所有任务零差异；对精确 JSON、评测复现这类场景，单条请求传 `"kv_quant": "off"` 即可走无损路径。
+
+另外，`--mtp-head-kv-quant` 让 MTP 头自己的 KV 也跟随 `--kv-quant`，日志确认：`MTP head KV: following --kv-quant`。
+
+## 七、前缀缓存：RAM 是主力，SSD 是重启后的保险
+
+前缀缓存不是“磁盘缓存”，而是两层：
+
+| 层 | 参数 | 作用 |
+|---|---|---|
+| RAM（一级） | `--prefix-cache-mem 60GB` | 活跃和最近的前缀 KV 常驻内存，命中就是最快的 |
+| SSD（二级） | `--prefix-cache-disk 50GB` | RAM 淘汰后、以及服务重启后从磁盘恢复，避免重新 prefill |
+
+条目数由 `--prefix-cache-entries` 控制。原来的 32 条经常先满：
+
+```
+[hot-cache] evicted LRU entry (count cap; key=...; was 35464 tokens, 791.39 MB)
+[hot-cache] resident=18597.70 / 75520.08 MB (32/32 entries)
+```
+
+注意实际只用了 18.6 GB / 75.5 GB，**瓶颈是条数不是字节**。提到 64 条后：
+
+```
+Hot prefix cache: ENABLED (capacity=64, mem-cap=61440.0 MB)
+```
+
+效果：
+
+- 单流 agent：命中 62,927 / 63,715（98.8%），剩余 prefill 788 token，约 0.18 s；
+- hindsight refresh 的批量请求：命中中位数 80%，常见 24,576 / 32,877（74.8%）、32,768 / 40,974（80.0%）、49,152 / 54,172（90.7%）；
+- 重启后 SSD 层能恢复条目：日志有 `SSD-first: wrote 29 idle entries to disk, evicted 0`、`disk-cache ... complete on disk`。
+
+**但缓存只能减少 prefill 和 TTFT，不能提高 decode 速度。** hindsight refresh 高峰里很多请求命中 32k，decode 仍然只有 10–15 t/s，原因在下一节。
+
+## 八、prefill / decode 平衡，以及一个“假参数”
+
+`--prefill-decode-share 0.5`（默认 0.25）表示：另一个请求在 prefill 时，目标留给 decode 的墙钟比例。把它提到 0.5，是为了在长 prompt 不断涌入时保护正在解码的请求。它改善的是“解码不被 prefill 挤死”，不是总吞吐。
+
+`--prefill-chunk 16384` 则是这次调优里唯一一个**看起来生效、实际没有**的参数：
+
+- 帮助原文：`ceiling, not a floor`，会按模型自动收紧；
+- 日志 SSM checkpoint 严格按 8192 递增：`8192 -> 1 ssm-cp`、`16384 -> 2 ssm-cp`、`24576 -> 3 ssm-cp`；
+- 历史 `[prefill] adaptive` 最大宽度也是 8192。
+
+所以 `/props` 显示 16384 只是你设的上限，实际 chunk 仍是 8192。它不会带来额外收益，也不会破坏缓存粒度；plist 里已经加了 XML 注释，避免以后误读。
+
+prefill 本身的速率并不差：hindsight refresh 窗口里 30–48k prompt 的 prefill 中位数 **6,793 t/s**，最高 8,016 t/s；此前长上下文测试里 ≤128k 约 10k t/s，1M 约 4.8k t/s。
+
+## 九、并发：为什么 3 条不是 3 倍（hindsight refresh 场景）
+
+先把 `--max-concurrent` 说清楚。它**不是**硬并发上限：
+
+- 它决定请求队列长度（n + 32 个等待位）；
+- 它限制“长 prefill 进行时，允许几个 decoder 让新请求插进来”（默认 1）；
+- 并发请求**仍然会一起批解码**，批组上限是 32（`batching.max_group`）。
+
+真正的问题是 **JSON schema / grammar 请求**。这批请求的日志里都带：
+
+```
+[batched] slot serial: grammar (model=ddalcu/Qwen4-35B-A3B-MLX-Serve-8bit)
+```
+
+它们走串行槽，不能批解码。hindsight refresh 一次几十条 30–48k 的请求排队，GPU 在 prefill 和串行 decode 之间来回切，单条 decode 就被摊薄到 10–15 t/s。
+
+这批请求来自 NAS 上的 hindsight refresh 管线（日志里 `user=hindsight-docker`），不是普通用户流量。它的特征是：8–16 条消息、JSON schema、`thinking=true`、`max_tokens=16000`，prompt 中位数 **32,812** token。对后台任务来说，它不需要低延迟，但会把同一张卡上的交互请求一起拖慢。
+
+hindsight refresh 高峰窗口的数据（153 条完成请求）：
+
+| 指标 | 值 |
+|---|---|
+| 输出 token 合计 | 138,309 |
+| prompt 中位数 / 最大 | 32,812 / 73,315 |
+| 冷 prefill / 有缓存 | 75 / 78 |
+| prefill 中位数 | 6,793 t/s |
+| **decode 中位数** | **14.6 t/s** |
+| decode p25 / p75 | 12.1 / 17.3 t/s |
+
+最慢的几条：
+
+| prompt | completion | 耗时 | decode t/s |
+|---:|---:|---:|---:|
+| 48,608 | 8,916 | 703.6 s | 16.6 |
+| 45,412 | 8,397 | 607.7 s | 18.1 |
+| 43,929 | 5,411 | 510.2 s | 13.9 |
+| 43,929 | 6,029 | 496.8 s | 15.7 |
+| 73,315 | 6,004 | 490.7 s | 16.7 |
+
+这些请求里不少是 `thinking=true`、`max_tokens=16000`，输出 5,000–9,000 token，大部分是推理内容。即使按单流 180 t/s 的理想速度，138k 输出也要十几分钟纯解码；GPU 本身就是满的。
+
+顺带解释一个“面板看起来更慢”的现象：网关的 `t/s` 是“完成 token / 总墙钟”，非流式请求把排队和 prefill 都算进去。比如服务端日志是 `28459+203 tokens (36405ms) [decode 11.7 t/s]`，面板显示 `203/36 ≈ 5.6 t/s`。流式请求首字 0.1 s，面板值就接近真实 decode。
+
+结论：
+
+- 对**交互**：保持单流/低并发，缓存和稳定前缀能让首字保持在 0.1–0.2 s 的量级；
+- 对**后台批量（如 hindsight refresh）**：客户端并发压到 1–2，关掉不必要的思考，缩小 recall 上下文和 `max_tokens`；能换云端就换云端，别和交互抢同一张卡；
+- 想靠 `--max-concurrent` 调大来提速是反的：JSON schema 本来就串行，调大只会增加排队和 prefill 争抢。
+
+## 十、踩坑清单
+
+1. **推理模型的小 `max_tokens` 会返回空 content**：思考先吃预算，至少给 2,000；实测 10 会空。
+2. **1M 请求的 body 很大**：5.17 MB，218.7 s；网关和客户端都要给足超时。
+3. **JSON schema 请求走串行槽**：`[batched] slot serial: grammar`，不要指望它批解码；并发上限要放在调用方。
+4. **`--max-concurrent` 不是硬上限**：它管队列准入门槛，不管批解码。
+5. **前缀缓存的条数上限比字节上限更早触发**：32 条时 24 GB 就满，调到 64 条才用到字节预算。
+6. **`--prefill-chunk` 只是上限**：Qwen4/MoE 实际是 8192，设 16384 不改变 chunk 和缓存粒度。
+7. **重启会中断所有会话**：改 plist 要挑时间窗口；SSD 缓存能减少重启后的冷 prefill。
+8. **媒体模型和聊天共用一张 GPU**：H3 视频峰值约 70 GB，和长上下文会话同时跑会互相拖慢。
+9. **KV 量化是 lossy**：需要无损时用请求级 `"kv_quant": "off"`，不要直接关全局。
+10. **MTP 的有损开关**：`--mtp-typical` / `--mtp-tokenv3` 能提接受率，但输出不再逐字节等价；默认的 exact 更适合 agent。
+
+## 十一、最终配置
+
+```bash
+mlx-serve serve \
+  --model ~/.mlx-serve/models/ddalcu/Qwen4-35B-A3B-MLX-Serve-8bit \
+  --mtp \
+  --kv-quant 8 \
+  --mtp-head-kv-quant \
+  --prefix-cache-mem 60GB \
+  --prefix-cache-disk 50GB \
+  --prefix-cache-entries 64 \
+  --prefill-decode-share 0.5 \
+  --prefill-chunk 16384 \
+  --host 0.0.0.0 --port 11234
+```
+
+使用建议：
+
+- **交互/agent**：单流，prompt 保持稳定前缀（system + 历史在前，新内容追加），流式；客户端上下文 307,200 足够。
+- **hindsight refresh / 后台批处理**：并发 1–2，`thinking=false` / `reasoning_effort=none`，`max_tokens` ≤ 4,000，缩小 recall 上下文；最好走云端。
+- **监控**：`/props` 看 `memory.kv_cache_bytes`、`available_bytes`、`prefix_cache`；日志看 `[hot-cache]`、`[spec-stats]`、`slot serial: grammar`。
+
+## 十二、数据与复现
+
+- `data/summary.md`：本文所有表格的整理版；
+- `data/log-stats.json`：从日志解析出的结构化数据（不含 prompt 正文）；
+- `scripts/parse_mlx_log.py`：解析脚本；
+- `deploy/local.mlx-serve.plist`：本机实际使用的 LaunchDaemon。
+
+```bash
+python3 scripts/parse_mlx_log.py ~/Library/Logs/mlx-serve.log > data/log-stats.json
+curl -s http://127.0.0.1:11234/props | python3 -m json.tool
+```
+
+最后提醒一句：这些是**生产日志的观察值**，两个窗口的配置和外部负载不同，不能把差值直接当成某个参数的收益。真正要比较 MTP、KV 量化或缓存的收益，需要在同一负载下做 A/B；本文的价值在于给出这台机器上的真实水位和边界。
