@@ -1,9 +1,9 @@
-# Qwen4-35B-A3B 单机部署实录：MTP、KV 量化、前缀缓存与并发的真相
+# Qwen4-35B-A3B M5 Studio 部署实录：MTP、KV 量化、前缀缓存与并发的真相
 
-> 测试机：Mac Studio（Apple M5 Ultra，36 核 CPU / 80 核 GPU，256 GB 统一内存，macOS 27.2.1）
-> 模型：`ddalcu/Qwen4-35B-A3B-MLX-Serve-8bit`（磁盘 56.6 GB）
-> 运行时：mlx-serve 26.12.2 (fast) / MLX 0.33.0
-> 原始数据与脚本：本仓库 `data/`、`scripts/`
+[TOC]
+
+> 本文首发地址 <https://h89.cn/archives/910.html>
+> 完整代码、数据与复现脚本：<https://github.com/chenjim/qwen4-35b-a3b-m5-performance>
 
 ## 一、结论先行
 
@@ -17,6 +17,8 @@
 - **`--prefill-chunk 16384` 实际无效**：它只是上限，模型会自动收紧到 8192，已在 plist 里加注释。
 
 一句话：**单流很快，长上下文能跑，内存调优有效；但一张 GPU 的并发能力有限，hindsight refresh 这类后台批量任务会把交互拖慢。**
+
+![Qwen4-35B-A3B 实测水位：单流 180 t/s、KV 量化省内存、1M 上下文能跑、并发批量拖垮](https://blog-chenjim.oss-cn-shanghai.aliyuncs.com/2026/261211-qwen4-mlx-performance.png-blog)
 
 ## 二、机器、模型与运行时
 
@@ -63,7 +65,7 @@ MLX 0.33.0
 </array>
 ```
 
-完整文件在 `deploy/local.mlx-serve.plist`。
+完整文件见仓库 [`deploy/local.mlx-serve.plist`](https://github.com/chenjim/qwen4-35b-a3b-m5-performance/blob/main/deploy/local.mlx-serve.plist)。
 
 对外通过 new-api 暴露为 OpenAI 兼容渠道：
 
@@ -146,6 +148,24 @@ Qwen4 的 KV 在 f16 下约 **3.6 GB / 64k token**，1M 上下文理论上是 57
 **代价**：KV 量化是 lossy 的。K/V 有微小误差，不是逐字节等价。我做了一个 34.8k token 的对照：同一提示，默认 kv8 vs 请求级 `"kv_quant": "off"`，贪心输出逐字相同（访问码和算术都对）。但这只是一个样本，不能证明所有任务零差异；对精确 JSON、评测复现这类场景，单条请求传 `"kv_quant": "off"` 即可走无损路径。
 
 另外，`--mtp-head-kv-quant` 让 MTP 头自己的 KV 也跟随 `--kv-quant`，日志确认：`MTP head KV: following --kv-quant`。
+
+### macmon 录屏佐证：同样满载，功耗档位不一样
+
+调优前后各录了一段 macmon 监控（原片不入库），两段录屏期间 hindsight refresh 都一直在跑，差异变量只有 mlx-serve 配置。每 5 秒抽 1 帧直读（前 10 帧、后 8 帧，逐帧表见 [`data/macmon-compare.md`](https://github.com/chenjim/qwen4-35b-a3b-m5-performance/blob/main/data/macmon-compare.md)）：
+
+| 指标 | 优化前 | 优化后 |
+|---|---:|---:|
+| GPU 利用率 均值 / 中位 | 94.0% / 94% | 85.0% / 87% |
+| GPU 功耗 均值 / 中位 | 42.1 W / 30.6 W | 60.6 W / 66.5 W |
+| Total 功耗 均值 | 161.1 W | 177.7 W |
+| RAM 占用 | 167.0 GB（65.3%） | 154.9 GB（60.5%） |
+
+两点值得说清：
+
+- **「优化后 GPU 利用率更高」不成立**——两段都在高位，优化前读数甚至更高。真正变化的是功耗档位：优化前多数帧卡在 30W 低功耗档（decode 串行、算力没吃满），优化后稳定压在 60W+ 档，GPU 功耗中位数翻倍（30.6 → 66.5 W）。同样的 GPU% 下干的活更多，这才是该看的指标。
+- **RAM 少占约 12 GB**（167.0 → 154.9 GB），与 KV 8bit 省内存的口径吻合。
+
+局限照例写明：8–10 帧瞬时读数不是连续均值，两段间隔约 2 小时、其他进程不完全相同。
 
 ## 七、前缀缓存：RAM 是主力，SSD 是重启后的保险
 
@@ -277,10 +297,13 @@ mlx-serve serve \
 
 ## 十二、数据与复现
 
-- `data/summary.md`：本文所有表格的整理版；
-- `data/log-stats.json`：从日志解析出的结构化数据（不含 prompt 正文）；
-- `scripts/parse_mlx_log.py`：解析脚本；
-- `deploy/local.mlx-serve.plist`：本机实际使用的 LaunchDaemon。
+完整仓库：<https://github.com/chenjim/qwen4-35b-a3b-m5-performance>
+
+- [`data/summary.md`](https://github.com/chenjim/qwen4-35b-a3b-m5-performance/blob/main/data/summary.md)：本文所有表格的整理版；
+- [`data/macmon-compare.md`](https://github.com/chenjim/qwen4-35b-a3b-m5-performance/blob/main/data/macmon-compare.md)：macmon 录屏逐帧对比；
+- [`data/log-stats.json`](https://github.com/chenjim/qwen4-35b-a3b-m5-performance/blob/main/data/log-stats.json)：从日志解析出的结构化数据（不含 prompt 正文）；
+- [`scripts/parse_mlx_log.py`](https://github.com/chenjim/qwen4-35b-a3b-m5-performance/blob/main/scripts/parse_mlx_log.py)：解析脚本；
+- [`deploy/local.mlx-serve.plist`](https://github.com/chenjim/qwen4-35b-a3b-m5-performance/blob/main/deploy/local.mlx-serve.plist)：本机实际使用的 LaunchDaemon。
 
 ```bash
 python3 scripts/parse_mlx_log.py ~/Library/Logs/mlx-serve.log > data/log-stats.json
@@ -288,3 +311,9 @@ curl -s http://127.0.0.1:11234/props | python3 -m json.tool
 ```
 
 最后提醒一句：这些是**生产日志的观察值**，两个窗口的配置和外部负载不同，不能把差值直接当成某个参数的收益。真正要比较 MTP、KV 量化或缓存的收益，需要在同一负载下做 A/B；本文的价值在于给出这台机器上的真实水位和边界。
+
+## 来源与参考
+
+- 本文全部数字来自 `~/Library/Logs/mlx-serve.log` 生产日志，经 `scripts/parse_mlx_log.py` 解析为 `data/log-stats.json`，表格整理版在 [`data/summary.md`](https://github.com/chenjim/qwen4-35b-a3b-m5-performance/blob/main/data/summary.md)；
+- MTP 开/关对照数字引自模型作者 `ddalcu/Qwen4-35B-A3B-MLX-Serve-8bit` 的 Hugging Face 页面 README（M5 Ultra 贪心 A/B）；
+- `--prefill-chunk` 行为（`ceiling, not a floor`、按模型自动收紧）引自 mlx-serve 命令帮助原文与日志 SSM checkpoint 序列。

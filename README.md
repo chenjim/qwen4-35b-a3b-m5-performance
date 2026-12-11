@@ -6,9 +6,14 @@
 - **长上下文**：1M token 请求 218.7 s 跑完，首尾埋针命中（2026-12-10）。
 - **KV 8bit**：KV 占用从 39.8 GB 降到 2.1 GB（空闲）/ 5–12 GB（有会话），可用内存回到 150 GB+。
 - **并发**：hindsight refresh 高峰 153 条请求时 decode 中位数 **14.6 t/s**；JSON schema 请求走串行槽，不参与批解码。
+- **macmon 抽帧对比**：优化前后 GPU 功耗中位数 30.6 → 66.5 W（利用率读数两段都高位），RAM 少占约 12 GB；见 `data/macmon-compare.md`。
 - **无效参数**：`--prefill-chunk 16384` 被模型自动收紧到 8192，实际不生效，plist 里已加注释。
 
-完整叙述见 [`blog/2026-12-11-qwen4-35b-a3b-mlx-serve.md`](blog/2026-12-11-qwen4-35b-a3b-mlx-serve.md)。
+完整叙述见 [`blog/2026-12-11-qwen4-35b-a3b-mlx-serve.md`](blog/2026-12-11-qwen4-35b-a3b-mlx-serve.md)，博文已发布于 <https://h89.cn/archives/910.html>。
+
+配图（四卡实测水位图）：
+
+![Qwen4-35B-A3B 实测水位](https://blog-chenjim.oss-cn-shanghai.aliyuncs.com/2026/261211-qwen4-mlx-performance.png-blog)
 
 ## 环境
 
@@ -28,13 +33,15 @@ mlx-serve 26.12.2 (fast) / MLX 0.33.0
 blog/
   2026-12-11-qwen4-35b-a3b-mlx-serve.md   完整博文
 data/
-  summary.md      整理后的实测表格（博客里的数字都来自这里）
-  log-stats.json  从日志解析出的结构化数据（不含 prompt 正文）
-  README.md       数据口径、窗口、注意事项
+  summary.md         整理后的实测表格（博客里的数字都来自这里）
+  macmon-compare.md  优化前后 macmon 录屏抽帧对比（原片不入库）
+  log-stats.json     从日志解析出的结构化数据（不含 prompt 正文）
+  README.md          数据口径、窗口、注意事项
 deploy/
   local.mlx-serve.plist   本机实际使用的 LaunchDaemon
 scripts/
   parse_mlx_log.py        从 mlx-serve 日志提取性能数据
+macmon/                    录屏原片（*.mp4，.gitignore 排除）
 ```
 
 ## 最终配置
