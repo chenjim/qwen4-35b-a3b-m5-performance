@@ -13,7 +13,7 @@
 |---|---|---|---|---|
 | `solo_streaming_0019` | 22800–23000 | 2026-12-11 00:19 | KV 不量化，缓存 25 GB / 32 条，chunk 8192 | 单个 OpenCode agent，流式，60k 上下文 |
 | `streaming_overall_pre_tune` | 1–30000 | 2026-12-10 至 12-11 00:xx | 同上 | 所有流式请求，含并发时段 |
-| `busy_post_tune` | 103000–109000 | 2026-12-11 11:15–11:30 | KV 8bit，缓存 60 GB + SSD 50 GB / 32 条，share 0.5 | hindsight refresh 批量（user=hindsight-docker），非流式，JSON schema，thinking=true |
+| `busy_post_tune` | 103000–109000 | 2026-12-11 11:15–11:30 | KV 8bit，缓存 60 GB + SSD 50 GB / 32 条，share 0.5 | hindsight refresh 批量（日志不记调用方，按特征识别），非流式，JSON schema，thinking=true |
 
 ## 口径与注意事项
 

@@ -4,7 +4,7 @@
 
 - 口径：macmon v0.12.2，每 5 秒抽 1 帧；优化前 `261211-102327.mp4`（58.7s，第 5s 起抽 10 有效帧，末帧已切窗口作废），优化后 `261211-124649.mp4`（39s，抽 8 帧）
 - **hindsight memory refresh 在两段录屏期间都一直在跑**；差异变量是 mlx-serve 侧配置（KV 8bit、前缀缓存 64 条、share 0.5），不是有没有后台负载
-- 面板标题「Apple M5 Ultra (24P+12S+80GPU 256GB)」，与 README 环境节的「12 Super + 24 Performance」P/S 口径互为倒置，待实机核对
+- 面板标题「Apple M5 Ultra (24P+12S+80GPU 256GB)」；`sysctl hw.perflevel0/1` 实测为 12 核 Super + 24 核 Performance（`hw.model=Mac17,15`、内存 256 GiB），面板只是 P 在前、S 在后，核数与 README 环境节一致，不是口径冲突
 
 ## 逐帧数据（GPU% / GPU W / Total W / RAM GB）
 

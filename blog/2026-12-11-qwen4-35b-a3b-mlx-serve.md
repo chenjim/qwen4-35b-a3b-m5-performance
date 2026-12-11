@@ -10,11 +10,11 @@
 这台机器上，Qwen4-35B-A3B 的 8bit 包 + MTP 已经能提供相当可用的本地推理：
 
 - **单流、60k 上下文、99% 前缀命中**：首字大多 0.1–0.2 s，decode 中位数 **180 t/s**（范围 136–263）。
-- **1M 上下文可用**：一次 1,048,462 token 的请求 218.7 s 跑完，首尾埋针全部命中（2026-12-10 实测）。
-- **KV 8bit 很划算**：KV 占用从约 39.8 GB 降到 2.1 GB（空闲）/ 5–12 GB（有会话），可用内存从 65 GB 回到 150 GB 以上。
+- **1M 上下文可用**：一次 1,048,462 token 的请求 210.7 s 跑完，首尾埋针全部命中（2026-12-10 实测）。
+- **KV 8bit 很划算**：KV 占用从约 39.8 GB 降到 2.1 GB（空闲）/ 5–12 GB（有会话），可用内存从 65.5 GB 回到 150 GB 以上。
 - **并发不是线性的**：hindsight refresh 的后台高峰窗口内完成 153 条请求，decode 中位数只有 **14.6 t/s**；单条 8,916 token 的请求跑了 703.6 s。
 - **JSON schema 是并发杀手**：带 grammar 的请求全部走 `slot serial: grammar` 串行槽，不参与批解码。
-- **`--prefill-chunk 16384` 实际无效**：它只是上限，模型会自动收紧到 8192，已在 plist 里加注释。
+- **`--prefill-chunk 16384` 实际无效**：它只是上限，运行时自适应宽度多数停在 2048，从没用满，已在 plist 里加注释。
 
 一句话：**单流很快，长上下文能跑，内存调优有效；但一张 GPU 的并发能力有限，hindsight refresh 这类后台批量任务会把交互拖慢。**
 
@@ -38,7 +38,7 @@ MLX 0.33.0
 - 8bit affine（group 64），router 和视觉塔保持 bf16；
 - 1M token 上下文，支持图片/视频输入；
 - 自带 1 层 MTP 头（约 0.9 GB，8bit）；
-- 20.3 GB 的 n-gram（Engram）表，mmap 在 CPU 侧按 token 读取。
+- 21.8 GB 的 n-gram（Engram）表（日志打印 20.3 GB，为 GiB 口径），mmap 在 CPU 侧按 token 读取。
 
 选 8bit 而不是 4bit，是为了工具调用、JSON 输出和长链推理的稳定性。256 GB 内存足够，没必要用质量换显存。
 
@@ -58,7 +58,7 @@ MLX 0.33.0
   <string>--prefix-cache-disk</string><string>50GB</string>
   <string>--prefix-cache-entries</string><string>64</string>
   <string>--prefill-decode-share</string><string>0.5</string>
-  <!-- 仅为上限：Qwen4 这类 MoE 会被自动收紧到 8192 -->
+  <!-- 仅为上限：实际自适应宽度多数是 2048，模型还会再收紧 -->
   <string>--prefill-chunk</string><string>16384</string>
   <string>--host</string><string>0.0.0.0</string>
   <string>--port</string><string>11234</string>
@@ -74,7 +74,7 @@ MLX 0.33.0
 - 优先级 100，独占本机模型流量；
 - 客户端（OpenCode）侧 `limit.context` 是 307,200，`limit.output` 65,536（与服务端 `agent_budget.output` 一致）。
 
-为什么客户端只给约 300k：1M 能跑，但一次 1M 请求的 body 有 5.17 MB，耗时 218.7 s，日常 agent 会话用不到，限制住可以避免误用和超时。
+为什么客户端只给约 300k：1M 能跑，但一次 1M 请求的 body 有 5.17 MB，耗时 210.7 s，日常 agent 会话用不到，限制住可以避免误用和超时。
 
 ## 四、基线：单流到底多快
 
@@ -93,7 +93,7 @@ MLX 0.33.0
 | 65,040 | 63,684 | 97.9% | 209 | 149.6 |
 | 67,905 | 65,251 | 96.1% | 1,901 | 182.6 |
 
-汇总：10 条请求，decode 中位数 **180.1 t/s**，范围 136.3–262.7；缓存命中率中位数 **99.0%**，剩余 prefill 几十到两千多 token（多数在几百以内），首字大多 0.1–0.2 s。
+汇总：10 条请求，decode 中位数 **180.1 t/s**，范围 136.3–262.7；缓存命中率中位数 **99.4%**，剩余 prefill 几十到两千多 token（多数在几百以内），首字大多 0.1–0.2 s。
 
 作为对照，模型作者 README 在 M5 Ultra 上的数字是：2k–8k 上下文 decode 118–127 t/s，2k 首轮 prefill 2,994 t/s，开 MTP 后代码 202–233 t/s、散文 175 t/s。本机单流数据与这个量级一致。
 
@@ -173,7 +173,7 @@ Qwen4 的 KV 在 f16 下约 **3.6 GB / 64k token**，1M 上下文理论上是 57
 
 | 层 | 参数 | 作用 |
 |---|---|---|
-| RAM（一级） | `--prefix-cache-mem 60GB` | 活跃和最近的前缀 KV 常驻内存，命中就是最快的 |
+| RAM（一级） | `--prefix-cache-mem 60GB` | 空闲条目的常驻额度（日志原文 `the IDLE allowance`，活跃会话另算）；命中就是最快的 |
 | SSD（二级） | `--prefix-cache-disk 50GB` | RAM 淘汰后、以及服务重启后从磁盘恢复，避免重新 prefill |
 
 条目数由 `--prefix-cache-entries` 控制。原来的 32 条经常先满：
@@ -183,17 +183,17 @@ Qwen4 的 KV 在 f16 下约 **3.6 GB / 64k token**，1M 上下文理论上是 57
 [hot-cache] resident=18597.70 / 75520.08 MB (32/32 entries)
 ```
 
-注意实际只用了 18.6 GB / 75.5 GB，**瓶颈是条数不是字节**。提到 64 条后：
+图中 18.6 GB 是驱逐发生后的瞬时读数。32 条时期 resident 的峰值只有约 25.4 GB，而这个窗口的缓存预算读数是 75.5 GB——日志自己拆过账：`SSD-first budget 75520 MB = one session at the working context (14080 MB) + 61440 MB idle`，也就是 60 GB 空闲额度加 14 GB 单会话，25.4 GB 连一半都没吃到，**瓶颈是条数不是字节**。单流窗口的额度只有 25.6 GB，25.2 GB 的 resident 基本贴顶；两个窗口的条数上限都是 32，提到 64 条发生在窗口结束之后的重启，下面是重启后的启动日志：
 
 ```
 Hot prefix cache: ENABLED (capacity=64, mem-cap=61440.0 MB)
 ```
 
-效果：
+缓存效果：
 
 - 单流 agent：命中 62,927 / 63,715（98.8%），剩余 prefill 788 token，约 0.18 s；
-- hindsight refresh 的批量请求：命中中位数 80%，常见 24,576 / 32,877（74.8%）、32,768 / 40,974（80.0%）、49,152 / 54,172（90.7%）；
-- 重启后 SSD 层能恢复条目：日志有 `SSD-first: wrote 29 idle entries to disk, evicted 0`、`disk-cache ... complete on disk`。
+- hindsight refresh 的批量请求：命中中位数 79.8%，常见 24,576 / 32,877（74.8%）、32,768 / 40,974（80.0%）、49,152 / 54,172（90.7%）；
+- 重启后 SSD 层能恢复条目：`[disk-cache] restored 24576/30220 tokens from SSD in 35ms`、`restored 40960/48178 tokens from SSD in 51ms`；闲置条目也会落盘，如 `SSD-first: wrote 29 idle entries to disk, evicted 0`。
 
 **但缓存只能减少 prefill 和 TTFT，不能提高 decode 速度。** hindsight refresh 高峰里很多请求命中 32k，decode 仍然只有 10–15 t/s，原因在下一节。
 
@@ -203,13 +203,13 @@ Hot prefix cache: ENABLED (capacity=64, mem-cap=61440.0 MB)
 
 `--prefill-chunk 16384` 则是这次调优里唯一一个**看起来生效、实际没有**的参数：
 
-- 帮助原文：`ceiling, not a floor`，会按模型自动收紧；
-- 日志 SSM checkpoint 严格按 8192 递增：`8192 -> 1 ssm-cp`、`16384 -> 2 ssm-cp`、`24576 -> 3 ssm-cp`；
-- 历史 `[prefill] adaptive` 最大宽度也是 8192。
+- 帮助原文就写明它是天花板：`Max tokens forwarded per prefill chunk (default: 8192). Auto-capped further per model ... this flag is the ceiling, not a floor.`；
+- 日志里的 `[prefill] width` 共 26,395 条变宽记录，其中 26,383 条停在 `1024 -> 2048`，只有 6 条到 4096、6 条到 8192（都是 12-10 的长上下文测试、内存 headroom 很大时），从没出现过 16384；
+- disk-cache 也按 1024 token 一个 chunk 落盘：`8192 tokens, 8 chunks, 1 ssm-cp`、`16384 tokens, 16 chunks, 2 ssm-cp`、`24576 tokens, 24 chunks, 3 ssm-cp`。
 
-所以 `/props` 显示 16384 只是你设的上限，实际 chunk 仍是 8192。它不会带来额外收益，也不会破坏缓存粒度；plist 里已经加了 XML 注释，避免以后误读。
+所以 `/props` 显示 16384 只是你设的上限：模型会再收紧，运行时又按内存 headroom 自适应，实际 chunk 多数是 2048。它不会带来额外收益，也不会破坏缓存粒度；plist 里已经加了 XML 注释，避免以后误读。
 
-prefill 本身的速率并不差：hindsight refresh 窗口里 30–48k prompt 的 prefill 中位数 **6,793 t/s**，最高 8,016 t/s；此前长上下文测试里 ≤128k 约 10k t/s，1M 约 4.8k t/s。
+prefill 本身的速率并不差：hindsight refresh 窗口里（prompt 中位数 32.8k）prefill 中位数 **6,793 t/s**，最高 8,016 t/s；此前长上下文测试里 ≤128k 约 10k t/s，1M 约 5.0k t/s。
 
 ## 九、并发：为什么 3 条不是 3 倍（hindsight refresh 场景）
 
@@ -225,9 +225,9 @@ prefill 本身的速率并不差：hindsight refresh 窗口里 30–48k prompt �
 [batched] slot serial: grammar (model=ddalcu/Qwen4-35B-A3B-MLX-Serve-8bit)
 ```
 
-它们走串行槽，不能批解码。hindsight refresh 一次几十条 30–48k 的请求排队，GPU 在 prefill 和串行 decode 之间来回切，单条 decode 就被摊薄到 10–15 t/s。
+它们走串行槽，不能批解码。hindsight refresh 一次几十条 3–7 万 token 的请求排队（prompt 中位数 32.8k），GPU 在 prefill 和串行 decode 之间来回切，单条 decode 就被摊薄到 10–15 t/s。
 
-这批请求来自 NAS 上的 hindsight refresh 管线（日志里 `user=hindsight-docker`），不是普通用户流量。它的特征是：8–16 条消息、JSON schema、`thinking=true`、`max_tokens=16000`，prompt 中位数 **32,812** token。对后台任务来说，它不需要低延迟，但会把同一张卡上的交互请求一起拖慢。
+这批请求来自 NAS 上的 hindsight refresh 管线，不是普通用户流量。mlx-serve 日志不记录调用方身份，这批请求靠特征识别：全部非流式、JSON schema、`thinking=true`、`max_tokens=16000`，消息数以 8–16 条居多（实测范围 2–20），prompt 中位数 **32,812** token。对后台任务来说，它不需要低延迟，但会把同一张卡上的交互请求一起拖慢。
 
 hindsight refresh 高峰窗口的数据（153 条完成请求）：
 
@@ -263,11 +263,11 @@ hindsight refresh 高峰窗口的数据（153 条完成请求）：
 ## 十、踩坑清单
 
 1. **推理模型的小 `max_tokens` 会返回空 content**：思考先吃预算，至少给 2,000；实测 10 会空。
-2. **1M 请求的 body 很大**：5.17 MB，218.7 s；网关和客户端都要给足超时。
+2. **1M 请求的 body 很大**：5.17 MB，210.7 s；网关和客户端都要给足超时。
 3. **JSON schema 请求走串行槽**：`[batched] slot serial: grammar`，不要指望它批解码；并发上限要放在调用方。
 4. **`--max-concurrent` 不是硬上限**：它管队列准入门槛，不管批解码。
-5. **前缀缓存的条数上限比字节上限更早触发**：32 条时 24 GB 就满，调到 64 条才用到字节预算。
-6. **`--prefill-chunk` 只是上限**：Qwen4/MoE 实际是 8192，设 16384 不改变 chunk 和缓存粒度。
+5. **前缀缓存的条数上限比字节上限更早触发**：hindsight 窗口 32 条时 resident 峰值只有 25.4 GB，不到 75.5 GB 预算的一半；调到 64 条后 resident 升到约 50 GB（峰值 55.8 GB），仍然是先撞 64/64 条数上限，预算没吃满。
+6. **`--prefill-chunk` 只是上限**：模型还会再收紧，日志里自适应宽度多数停在 2048（最多到 8192），设 16384 不改变 chunk 和缓存粒度。
 7. **重启会中断所有会话**：改 plist 要挑时间窗口；SSD 缓存能减少重启后的冷 prefill。
 8. **媒体模型和聊天共用一张 GPU**：H3 视频峰值约 70 GB，和长上下文会话同时跑会互相拖慢。
 9. **KV 量化是 lossy**：需要无损时用请求级 `"kv_quant": "off"`，不要直接关全局。

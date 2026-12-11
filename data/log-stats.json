@@ -19,7 +19,7 @@
   "warm_prefill": 10,
   "p50_prompt": 61280.5,
   "max_prompt": 67905,
-  "p50_cache_hit": 99.0
+  "p50_cache_hit": 99.4
  },
  "streaming_overall_pre_tune": {
   "window_lines": "1-30000",
@@ -40,7 +40,7 @@
   "warm_prefill": 528,
   "p50_prompt": 67086.5,
   "max_prompt": 169436,
-  "p50_cache_hit": 99.0
+  "p50_cache_hit": 99.4
  },
  "busy_post_tune": {
   "window_lines": "103000-109000",
@@ -61,7 +61,7 @@
   "warm_prefill": 78,
   "p50_prompt": 32812.0,
   "max_prompt": 73315,
-  "p50_cache_hit": 80.0
+  "p50_cache_hit": 79.8
  },
  "solo_requests": [
   {

@@ -51,7 +51,9 @@ def agg(rows):
         "warm_prefill": sum(1 for r in rows if r["cached"] is not None),
         "p50_prompt": percentile([r["prompt"] for r in rows], 0.5),
         "max_prompt": max((r["prompt"] for r in rows), default=None),
-        "p50_cache_hit": round(percentile(hits, 0.5) * 100, 1) if hits else None,
+        # 命中率按百分比取中位数：先乘 100 再算，避免 percentile 内部按 2 位小数
+        # 四舍五入（0.994 -> 0.99）把中位数压成 99.0%
+        "p50_cache_hit": round(percentile([h * 100 for h in hits], 0.5), 1) if hits else None,
     }
 
 

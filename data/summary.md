@@ -15,7 +15,7 @@
 | 内存 | 256 GB 统一内存 |
 | 系统 | macOS 27.2.1 (26B131) |
 | 运行时 | mlx-serve 26.12.2 (fast)，MLX 0.33.0 |
-| 模型 | ddalcu/Qwen4-35B-A3B-MLX-Serve-8bit，磁盘 56.6 GB |
+| 模型 | ddalcu/Qwen4-35B-A3B-MLX-Serve-8bit，磁盘 60.8 GB（56.7 GiB） |
 | 上下文 | 1,048,576 token |
 
 ## 窗口 A：单流 agent（调优前，2026-12-11 00:19）
@@ -36,12 +36,12 @@
 | 65,040 | 63,684 | 97.9% | 209 | 149.6 |
 | 67,905 | 65,251 | 96.1% | 1,901 | 182.6 |
 
-汇总：10 条，命中率中位数 **99.0%**，decode 中位数 **180.1 t/s**（范围 136.3–262.7），剩余 prefill 几十到两千多 token（多数在几百以内），首字大多 0.1–0.2 s。
+汇总：10 条，命中率中位数 **99.4%**，decode 中位数 **180.1 t/s**（范围 136.3–262.7），剩余 prefill 几十到两千多 token（多数在几百以内），首字大多 0.1–0.2 s。
 
 ## 窗口 B：hindsight refresh 后台批量（调优后，2026-12-11 11:15–11:30）
 
-配置：8bit + MTP，KV 8bit，前缀缓存 60 GB + SSD 50 GB / 32 条，prefill chunk 16384（实际 8192），`--prefill-decode-share 0.5`。
-负载：NAS 上的 hindsight refresh 管线（日志 `user=hindsight-docker`），非流式，8–16 条消息，JSON schema，`thinking=true`，`max_tokens=16000`，prompt 中位数 32.8k。
+配置：8bit + MTP，KV 8bit，前缀缓存 60 GB + SSD 50 GB / 32 条，prefill chunk 16384（实际多数 2048），`--prefill-decode-share 0.5`。
+负载：NAS 上的 hindsight refresh 管线（日志不记录调用方，按特征识别），非流式，8–16 条消息居多（实测 2–20），JSON schema，`thinking=true`，`max_tokens=16000`，prompt 中位数 32.8k。
 
 汇总（153 条完成请求）：
 
@@ -51,7 +51,7 @@
 | 输出 token 合计 | 138,309 |
 | prompt 中位数 / 最大 | 32,812 / 73,315 |
 | 冷 prefill / 有缓存 | 75 / 78 |
-| 缓存命中率中位数（有缓存者） | 80.0% |
+| 缓存命中率中位数（有缓存者） | 79.8% |
 | prefill 速率中位数 | 6,793 t/s |
 | **decode 中位数** | **14.6 t/s** |
 | decode p25 / p75 | 12.1 / 17.3 t/s |
@@ -100,22 +100,22 @@
 | 调优后重启，空闲 | `--kv-quant 8` | 2.1 GB | 151.7 GB |
 | 承载会话后 | `--kv-quant 8` | 5.0–12.0 GB | 135–153 GB |
 
-模型权重运行时计账约 62.8 GB；n-gram 表 21.76 GB 常驻页缓存（`ngram_warm` 满载）。
+模型权重运行时计账约 62.8 GB；n-gram 表 21.8 GB 常驻页缓存（日志打印 20.3 GB，GiB 口径；`ngram_warm` 满载）。
 
 ## 缓存
 
 - 单流 agent：命中 62,927 / 63,715（98.8%），剩余 prefill 788 token，约 0.18 s。
-- hindsight refresh 批量：命中中位数 80%，常见 24,576 / 32,877（74.8%）、32,768 / 40,974（80.0%）、49,152 / 54,172（90.7%）。
-- 条目数上限 32 时日志频繁出现 `evicted LRU entry (count cap; ...)` 和 `32/32 entries`，实际只用了 24 GB / 75.5 GB 额度——瓶颈是条数，不是字节。
-- 提到 64 条后：`Hot prefix cache: ENABLED (capacity=64, mem-cap=61440.0 MB)`。
-- SSD 层在重启后恢复条目：日志有 `SSD-first: wrote 29 idle entries to disk, evicted 0`、`disk-cache ... complete on disk`。
+- hindsight refresh 批量：命中中位数 79.8%，常见 24,576 / 32,877（74.8%）、32,768 / 40,974（80.0%）、49,152 / 54,172（90.7%）。
+- 条目数上限 32 时日志频繁出现 `evicted LRU entry (count cap; ...)` 和 `32/32 entries`；resident 峰值约 25.4 GB，而该窗口预算读数 75.5 GB（日志：`SSD-first budget 75520 MB = one session at the working context (14080 MB) + 61440 MB idle`，即 60 GB 空闲额度 + 14 GB 单会话）——瓶颈是条数，不是字节。
+- 提到 64 条后：`Hot prefix cache: ENABLED (capacity=64, mem-cap=61440.0 MB)`，resident 峰值升到 55.8 GB，仍是 64/64 先满。
+- SSD 层在重启后恢复条目：日志有 `[disk-cache] restored 24576/30220 tokens from SSD in 35ms`、`restored 40960/48178 tokens from SSD in 51ms`；闲置条目落盘见 `SSD-first: wrote 29 idle entries to disk, evicted 0`。
 
 ## prefill-chunk
 
-配置 16384，`/props` 也显示 16384，但实际被自动收紧到 8192：
+配置 16384，`/props` 也显示 16384，但实际从未用满：
 
-- `--prefill-chunk` 帮助原文：`ceiling, not a floor`，会按模型自动收紧；
-- 日志 SSM checkpoint 按 8192 递增：`8192 -> 1 ssm-cp`、`16384 -> 2 ssm-cp`、`24576 -> 3 ssm-cp`；
-- 历史 `[prefill] adaptive` 最大宽度也是 8192。
+- `--prefill-chunk` 帮助原文：`ceiling, not a floor`，模型会再按 attention 分数预算收紧；
+- 日志 `[prefill] width` 共 26,395 条变宽记录：26,383 条停在 `1024 -> 2048`，6 条到 4096、6 条到 8192（12-10 长上下文、headroom 大时），没有 16384；
+- disk-cache 按 1024 token 一个 chunk 落盘：`8192 tokens, 8 chunks`、`16384 tokens, 16 chunks`、`24576 tokens, 24 chunks`。
 
 结论：这个参数目前是“无害但不生效”，plist 里已加注释说明。
