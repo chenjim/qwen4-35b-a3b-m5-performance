@@ -1,0 +1,75 @@
+# Qwen4-35B-A3B @ Mac Studio：部署、实测与调优
+
+一台 Mac Studio（M5 Ultra，256 GB）上，用 mlx-serve 跑 Qwen4-35B-A3B 8bit 的部署记录、生产日志实测数据和调优过程。所有脚本和数据都在仓库里，可以照着复现。
+
+- **单流**：60k 上下文、99% 前缀命中时，首字大多 0.1–0.2 s，decode 中位数 **180 t/s**（136–263）。
+- **长上下文**：1M token 请求 218.7 s 跑完，首尾埋针命中（2026-12-10）。
+- **KV 8bit**：KV 占用从 39.8 GB 降到 2.1 GB（空闲）/ 5–12 GB（有会话），可用内存回到 150 GB+。
+- **并发**：hindsight refresh 高峰 153 条请求时 decode 中位数 **14.6 t/s**；JSON schema 请求走串行槽，不参与批解码。
+- **无效参数**：`--prefill-chunk 16384` 被模型自动收紧到 8192，实际不生效，plist 里已加注释。
+
+完整叙述见 [`blog/2026-12-11-qwen4-35b-a3b-mlx-serve.md`](blog/2026-12-11-qwen4-35b-a3b-mlx-serve.md)。
+
+## 环境
+
+```
+Mac Studio (Mac17,15)
+Apple M5 Ultra：36 核 CPU（12 Super + 24 Performance），80 核 GPU
+256 GB 统一内存，2 TB SSD
+macOS 27.2.1 (26B131)
+mlx-serve 26.12.2 (fast) / MLX 0.33.0
+```
+
+模型：`ddalcu/Qwen4-35B-A3B-MLX-Serve-8bit`，磁盘 56.6 GB，1M 上下文，自带 MTP 头。
+
+## 目录结构
+
+```
+blog/
+  2026-12-11-qwen4-35b-a3b-mlx-serve.md   完整博文
+data/
+  summary.md      整理后的实测表格（博客里的数字都来自这里）
+  log-stats.json  从日志解析出的结构化数据（不含 prompt 正文）
+  README.md       数据口径、窗口、注意事项
+deploy/
+  local.mlx-serve.plist   本机实际使用的 LaunchDaemon
+scripts/
+  parse_mlx_log.py        从 mlx-serve 日志提取性能数据
+```
+
+## 最终配置
+
+```bash
+mlx-serve serve \
+  --model ~/.mlx-serve/models/ddalcu/Qwen4-35B-A3B-MLX-Serve-8bit \
+  --mtp \
+  --kv-quant 8 \
+  --mtp-head-kv-quant \
+  --prefix-cache-mem 60GB \
+  --prefix-cache-disk 50GB \
+  --prefix-cache-entries 64 \
+  --prefill-decode-share 0.5 \
+  --prefill-chunk 16384 \
+  --host 0.0.0.0 --port 11234
+```
+
+> `--prefill-chunk 16384` 只是上限，Qwen4/MoE 实际会收到 8192；见博文第八节。
+
+## 复现
+
+```bash
+# 解析日志（窗口按行号定位，日志轮转后需要调整）
+python3 scripts/parse_mlx_log.py ~/Library/Logs/mlx-serve.log > data/log-stats.json
+
+# 查看运行时配置与内存
+curl -s http://127.0.0.1:11234/props | python3 -m json.tool
+```
+
+## 数据口径
+
+- t/s 是 mlx-serve 日志里的 decode 速率，不是网关面板的“完成 token / 总墙钟”。
+- 数据来自生产日志，不是受控 benchmark；不同窗口的配置和外部负载不同，不能直接相减当成参数收益。
+- `log-stats.json` 不含 prompt 正文，只有 token 数、缓存命中、速率和行号。
+- 两个主要窗口：
+  - 单流：2026-12-11 00:19，单个 OpenCode agent，60k 上下文，KV 未量化，缓存 25 GB / 32 条；
+  - 并发：2026-12-11 11:15–11:30，hindsight refresh 批量（user=hindsight-docker），JSON schema + thinking，KV 8bit，缓存 60 GB / 32 条。
