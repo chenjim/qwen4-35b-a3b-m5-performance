@@ -312,8 +312,23 @@ curl -s http://127.0.0.1:11234/props | python3 -m json.tool
 
 最后提醒一句：这些是**生产日志的观察值**，两个窗口的配置和外部负载不同，不能把差值直接当成某个参数的收益。真正要比较 MTP、KV 量化或缓存的收益，需要在同一负载下做 A/B；本文的价值在于给出这台机器上的真实水位和边界。
 
+## 十三、后记：同机换装 DeepSeek-V4.1-Flash-1214
+
+本文数据采完两周后，这台机器又换了一次模型：Qwen4-35B-A3B 下线，换上 `mlx-community/DeepSeek-V4.1-Flash-1214-oQ2e-mtp`。552B 主干 + 196.6B Engram n-gram 表，合计 763B 逻辑参数；oQ2e 混合精度，不含 Engram 有效 2.688 bit/weight；包体 291.754 GiB、54 个文件 sha256 全过，ModelScope 直连 95–110 MB/s 拉了约一小时。加载后 resident 177.6 GiB、1M 上下文，35 秒就绪。顺带纠正一个旧认知：本机 `max_recommended_working_set_size` 实测 240 GiB（93.75%），不是旧资料里的 75%（192 GiB）。
+
+| 项目 | 实测（2026-12-24 晚，生产日志观察值） |
+|---|---|
+| 单流 | 约 60 t/s：171 token 回答 2.72 s；流式 TTFT 0.17 s、生成段 60.5 t/s |
+| 并发 | 4–5 个 100k–180k token 长上下文会话挤一张卡，decode 掉到 28.8–38.9 t/s |
+| 网关一小时内 83 条成功请求 | use_time 中位 22 s、p90 122 s、最大 984 s（那条生成了 28,034 token） |
+
+结论与第九节呼应：**瓶颈还是单卡并发，不是网关**。100k+ 上下文的 KV 装不下超过 3–4 个并发，日志里 15+ 次 `[admission] held` 排队，首字被拉到 14–67 s。两个加重因素：一是前缀热缓存只给了 8 GB，单个 100k+ 会话状态 277–535 MB，三四个会话来回切换就触发 LRU 驱逐，命中率从约 99% 掉到 56%–91%，触发重 prefill；二是 DSpark 投机解码并发下接受率只有 0.06–0.15，基本只剩开销。网关侧路由耗时 11–22 ms、无重试、无 5xx，不背锅。
+
+**256 GB 装得下 500B 级 MoE，单流 60 t/s 实用；但「多并发长上下文还要快」已经贴近单机物理边界。**代价是 Qwen4 180 t/s 的约三分之一，换更大容量（官方 Terminal-Bench 4.1 = 61.1）。缓解方向在调用方：并发长会话压到 1–2 个、降 `max_tokens`、关子请求的 thinking；机器侧停掉图像模型预载（Qwen-Image-2.1-Turbo 常驻约 22 GiB，内存已到 208 GB、swap 4.6/5 GB 接近满）、`--prefix-cache-mem` 从 8 GB 提到 16–24 GB 也能缓一些。这组数字来自现场日志与网关库导出，未做受控 benchmark。
+
 ## 来源与参考
 
 - 本文全部数字来自 `~/Library/Logs/mlx-serve.log` 生产日志，经 `scripts/parse_mlx_log.py` 解析为 `data/log-stats.json`，表格整理版在 [`data/summary.md`](https://github.com/chenjim/qwen4-35b-a3b-m5-performance/blob/main/data/summary.md)；
 - MTP 开/关对照数字引自模型作者 `ddalcu/Qwen4-35B-A3B-MLX-Serve-8bit` 的 Hugging Face 页面 README（M5 Ultra 贪心 A/B）；
-- `--prefill-chunk` 行为（`ceiling, not a floor`、按模型自动收紧）引自 mlx-serve 命令帮助原文与日志 SSM checkpoint 序列。
+- `--prefill-chunk` 行为（`ceiling, not a floor`、按模型自动收紧）引自 mlx-serve 命令帮助原文与日志 SSM checkpoint 序列；
+- 后记（十三）的 DeepSeek 数据来自同机 `mlx-serve` 生产日志与 new-api 网关库（2026-12-24 晚），观察值、未做受控 benchmark。
