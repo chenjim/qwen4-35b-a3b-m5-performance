@@ -6,6 +6,7 @@
 - **长上下文**：1M token 请求 210.7 s 跑完，首尾埋针命中（2026-12-10）。
 - **KV 8bit**：KV 占用从 39.8 GB 降到 2.1 GB（空闲）/ 5–12 GB（有会话），可用内存从 65.5 GB 回到 150 GB+。
 - **并发**：hindsight refresh 高峰 153 条请求时 decode 中位数 **14.6 t/s**；JSON schema 请求走串行槽，不参与批解码。
+- **并发复测（12-27）**：hindsight 关闭 JSON mode（去掉 grammar 串行源）后，6 路并发冷大 prompt（54.9K–228.8K token）全部成功，聚合 prefill ≈ 6.3K tok/s，零拒绝；网关并发上限定为 6。见博文第十四节。
 - **macmon 抽帧对比**：优化前后 GPU 功耗中位数 30.6 → 66.5 W（利用率读数两段都高位），RAM 少占约 12 GB；见 `data/macmon-compare.md`。
 - **无效参数**：`--prefill-chunk 16384` 只是上限，运行时自适应宽度多数停在 2048（最多 8192），设了等于没设，plist 里已加注释。
 

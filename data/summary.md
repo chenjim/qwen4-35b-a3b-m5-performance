@@ -119,3 +119,68 @@
 - disk-cache 按 1024 token 一个 chunk 落盘：`8192 tokens, 8 chunks`、`16384 tokens, 16 chunks`、`24576 tokens, 24 chunks`。
 
 结论：这个参数目前是“无害但不生效”，plist 里已加注释说明。
+
+## 窗口 C：六路并发复测（2026-12-27 21:46–21:59）
+
+配置：8bit + MTP，KV 8bit，前缀缓存 60 GB + SSD 50 GB / 64 条，`--prefill-decode-share 0.5`，`--metrics`；mlx-serve 进程自 12-24 19:59 持续运行（后记 DeepSeek 实验后换回 Qwen4）。
+负载：合成压测脚本 `scripts/concurrency_retest.py`——6 路并发，随机英文填充词（每路独立种子，避开前缀缓存），prompt 54.9K–228.8K token，`max_tokens=512`，barrier 同发；经 new-api 网关打 `alibaba/qwen4-35b-a3b`。
+背景：hindsight JSON mode 串行修复（12-25，`HINDSIGHT_API_LLM_OPENAI_COMPATIBLE_JSON_MODE=false`）；网关 `ModelConcurrencyLimits` 4→6。
+
+### 第 1 轮：21:46:29–21:48:50（网关上限当时仍为 4）
+
+| 目标 | 实际 prompt | completion | cached | 耗时 |
+|---:|---:|---:|---:|---:|
+| 60K | 54,922 | 13 | 0 | 16.4 s |
+| 100K | 91,519 | 13 | 0 | 42.8 s |
+| 120K | 109,817 | 13 | 0 | 60.4 s |
+| 140K | 128,115 | 12 | 0 | 79.4 s |
+| 180K | 164,712 | 9 | 0 | 104.4 s |
+| 250K | 228,756 | 29 | 0 | 140.9 s |
+
+6/6 成功。≥128K 的 3 路走 fallback → 渠道 2（403，合成请求缺 session header）→ 重试回渠道 4 成功。Mac 侧 running 峰值 7 / waiting 峰值 5，零拒绝零失败。
+
+### 第 2 轮：21:56:46–21:56:48（同种子重打，命中第 1 轮前缀缓存）
+
+| 目标 | 实际 prompt | cached | 命中率 | 耗时 |
+|---:|---:|---:|---:|---:|
+| 60K | 54,922 | 54,891 | 99.94% | 1.5 s |
+| 100K | 91,519 | 91,488 | 99.97% | 1.5 s |
+| 120K | 109,817 | 109,786 | 99.97% | 1.2 s |
+| 140K | 128,115 | 128,084 | 99.97% | 1.2 s |
+| 180K | 164,712 | 164,681 | 99.98% | 1.2 s |
+| 250K | 228,756 | 228,725 | 99.99% | 2.0 s |
+
+测的是热缓存路径：228K prompt 2.0 s，对比冷启 124.1 s。窗口内一次自然 fallback（fn-oc 真实请求占槽，日志 `reached max concurrency 6`）。
+
+### 第 3 轮：21:57:36–21:59:40（新种子冷启，网关上限 6）——最终交付数据
+
+| 目标 | 实际 prompt | completion | cached | 耗时 |
+|---:|---:|---:|---:|---:|
+| 60K | 54,923 | 29 | 0 | 14.2 s |
+| 100K | 91,519 | 12 | 0 | 27.5 s |
+| 120K | 109,817 | 32 | 0 | 43.8 s |
+| 140K | 128,115 | 43 | 0 | 63.2 s |
+| 180K | 164,712 | 43 | 0 | 88.2 s |
+| 250K | 228,756 | 31 | 0 | 124.1 s |
+
+6/6 成功，合计 777,842 token / 124 s ≈ 聚合 prefill 6.3K tok/s，耗时随 prompt 近似线性。
+同窗口 fn-oc 真实请求共存（246,841 / 248,066 prompt，缓存命中约 99%，7 s / 10 s）。
+250K 路开测瞬间被 fn-oc 占槽触发自然 fallback：→ 渠道 2 403 → 重试回渠道 4 成功。
+
+Mac 侧（第 3 轮窗口）：
+
+- 每 6 s 采样 24 点：running 峰值 7 / 均值 2.9，waiting 峰值 3；GPU 88–98%；live KV 峰值 3.2 GB。
+- `/metrics` 差值：`mlx_serve:prefill_tokens_total` +778,100；`request_success_total` +7；`request_rejected_total` / `request_failed_total` 均 0；GPU 91→98%。
+- 前缀缓存被压测挤压：fn-oc 的 118K token 热条目被 LRU 驱逐到 SSD（`SSD-first idle spill`，单条 2.3 GB），属预期行为。
+
+### 网关闸门验证
+
+- 10 路并发探针（21:52:20，到达离散 4 ms，`max_tokens=256`）：6 通过 + 4 降级；7 路探针（21:51:57）：6 通过 + 1 降级。日志 `reached max concurrency 6`。
+- fallback 链路：改写模型名为 deepseek-v4.1-flash → 渠道 2（opencode.ai）403/CF-1010（合成请求缺 session header 才触发，真实流量正常）→ `RetryTimes` 重试 → 渠道 4（本机；渠道模型列表含 deepseek-v4.1-flash，mlx-serve 接受任意模型名路由到已加载的 Qwen4）→ 成功。
+- 测试后 hindsight（mem-h89 token）5 个请求（22:00:38–22:01:05，prompt 3.8–4.8K、completion 834–1726）16–29 s 完成，全部成功。
+
+### 口径与注意
+
+- 第 3 轮是干净冷启数据（新种子、cached=0），作为交付口径；第 1 轮在上限 4 下跑、Mac 实际承受 6–7 路并发，作硬件余量证据；第 2 轮是热缓存路径。
+- 合成压测与真实流量共存的观察值，不是受控 benchmark；completion 只有十几到四十 token，测 prefill 路径，不代表真实长输出任务的 decode 负载。
+- 数据来源：new-api 网关 logs 表（落点/耗时/配额）、Mac 侧采样器（`/metrics` + running/waiting）、网关应用日志（fallback 行）；prompt 为随机填充词，正文无留存价值。
