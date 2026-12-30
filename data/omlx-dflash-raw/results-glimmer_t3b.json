@@ -1,0 +1,27 @@
+{
+ "name": "glimmer_t3b",
+ "model": "/Users/chen/.mlx-serve/models/mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit",
+ "mode": "local",
+ "endpoint": "mlx-lm",
+ "temp": 0.6,
+ "top_p": 0.9,
+ "max_tokens": 8192,
+ "gt": {
+  "T2": 151,
+  "T3": 38
+ },
+ "ts": "2026-12-30 15:40:25",
+ "results": [
+  {
+   "task": "T3-01背包",
+   "ok": false,
+   "detail": "无 FINAL 行(可能截断)",
+   "wall_s": 153.7,
+   "prompt_tokens": 277,
+   "completion_tokens": 8193,
+   "tok_per_s": 53.3,
+   "answer_tail": " 12:5, 10:9, 2:5,4:7,5:4,6:6 sum=36, value=3+8+5+7+4+6=33. Need drop weight >=25 from these, minimize value. Since all density 1 except 12,10 lower, we should drop 12 and 10 first (14 weight, 11 value"
+  }
+ ],
+ "load_s": 1.5
+}

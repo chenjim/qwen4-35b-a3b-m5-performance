@@ -1,0 +1,49 @@
+{
+ "name": "glimmer_omlx",
+ "model": "Glimmer-1.5-30B-MLX-4bit",
+ "mode": "api",
+ "endpoint": "http://127.0.0.1:18900/v1",
+ "temp": 0.6,
+ "top_p": 0.9,
+ "max_tokens": 3072,
+ "gt": {
+  "T2": 151,
+  "T3": 38
+ },
+ "ts": "2026-12-30 17:39:10",
+ "results": [
+  {
+   "task": "T1-表达式解析",
+   "ok": true,
+   "detail": "15/15 通过",
+   "wall_s": 53.4,
+   "finish": "stop",
+   "prompt_tokens": 373,
+   "completion_tokens": 2808,
+   "tok_per_s": 52.6,
+   "answer_tail": "        else:\n                left = left - right\n        return left\n\n    result = parse_expr()\n    if pos != len(tokens):\n        raise ValueError(\"Unexpected trailing tokens\")\n    return result\n```"
+  },
+  {
+   "task": "T2-二进制串计数",
+   "ok": true,
+   "detail": "FINAL=151 真值=151",
+   "wall_s": 49.8,
+   "finish": "stop",
+   "prompt_tokens": 205,
+   "completion_tokens": 2868,
+   "tok_per_s": 57.6,
+   "answer_tail": " 16 | 12 | 9 | 37 |\n| 12 | 21 | 16 | 12 | 49 |\n| 13 | 28 | 21 | 16 | 65 |\n| 14 | 37 | 28 | 21 | 86 |\n| 15 | 49 | 37 | 28 | 114 |\n| 16 | 65 | 49 | 37 | 151 |\n\n当 $n=16$ 时，总数为 $65+49+37=151$。\n\nFINAL: 151"
+  },
+  {
+   "task": "T3-01背包",
+   "ok": false,
+   "detail": "无 FINAL 行(可能截断)",
+   "wall_s": 53.4,
+   "finish": "length",
+   "prompt_tokens": 276,
+   "completion_tokens": 3072,
+   "tok_per_s": 57.5,
+   "answer_tail": ""
+  }
+ ]
+}

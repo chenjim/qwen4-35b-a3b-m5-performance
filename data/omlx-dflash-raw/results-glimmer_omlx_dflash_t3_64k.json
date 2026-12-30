@@ -1,0 +1,27 @@
+{
+ "name": "glimmer_omlx_dflash_t3_64k",
+ "model": "Glimmer-1.5-30B-MLX-4bit",
+ "mode": "api",
+ "endpoint": "http://127.0.0.1:18900/v1",
+ "temp": 0.6,
+ "top_p": 0.9,
+ "max_tokens": 65536,
+ "gt": {
+  "T2": 151,
+  "T3": 38
+ },
+ "ts": "2026-12-30 17:43:14",
+ "results": [
+  {
+   "task": "T3-01背包",
+   "ok": true,
+   "detail": "FINAL=38 真值=38",
+   "wall_s": 49.7,
+   "finish": "stop",
+   "prompt_tokens": 276,
+   "completion_tokens": 10182,
+   "tok_per_s": 205.1,
+   "answer_tail": "为 $V_D$，则\n$$V_D = W_D + \\sum_{i\\in D}(v_i-w_i) \\ge 25-3 = 22$$\n\n所以保留物品的总价值至多为\n$$60-22=38$$\n\n取物品 $1,2,3,6,7,8,9,11$，重量为\n$$3+5+2+6+1+8+3+2=30$$\n价值为\n$$4+5+3+6+2+9+5+4=38$$\n恰好达到上界，故最大总价值为 $38$。\n\nFINAL: 38"
+  }
+ ]
+}

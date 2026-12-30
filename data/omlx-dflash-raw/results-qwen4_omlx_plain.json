@@ -1,0 +1,49 @@
+{
+ "name": "qwen4_omlx",
+ "model": "Qwen4-35B-A3B-8bit",
+ "mode": "api",
+ "endpoint": "http://127.0.0.1:18905/v1",
+ "temp": 0.6,
+ "top_p": 0.9,
+ "max_tokens": 3072,
+ "gt": {
+  "T2": 151,
+  "T3": 38
+ },
+ "ts": "2026-12-30 19:47:08",
+ "results": [
+  {
+   "task": "T1-表达式解析",
+   "ok": true,
+   "detail": "15/15 通过",
+   "wall_s": 40.7,
+   "finish": "stop",
+   "prompt_tokens": 259,
+   "completion_tokens": 2205,
+   "tok_per_s": 54.2,
+   "answer_tail": "  raise ValueError(\"unexpected token %r\" % (tok,))\n\n    result = parse_expr()\n    if pos != len(tokens):\n        raise ValueError(\"unexpected trailing input %r\" % (tokens[pos],))\n    return result\n```"
+  },
+  {
+   "task": "T2-二进制串计数",
+   "ok": true,
+   "detail": "FINAL=151 真值=151",
+   "wall_s": 18.2,
+   "finish": "stop",
+   "prompt_tokens": 72,
+   "completion_tokens": 2885,
+   "tok_per_s": 158.4,
+   "answer_tail": "4 |\n| 16 | 65 | 49 | 37 | **151** |\n\n**校验**：$T_n=T_{n-2}+T_{n-3}$（Perrin 型递推），例如 $T_4=T_2+T_1=3+2=5$，$T_{16}=T_{14}+T_{13}=86+65=151$，一致。\n\n小样本验证：$n=3$ 时合法串为 001, 010, 100, 101，共 4 个，与表中一致。\n\nFINAL: 151"
+  },
+  {
+   "task": "T3-01背包",
+   "ok": false,
+   "detail": "无 FINAL 行(可能截断)",
+   "wall_s": 19.5,
+   "finish": "length",
+   "prompt_tokens": 151,
+   "completion_tokens": 3072,
+   "tok_per_s": 157.7,
+   "answer_tail": " 9 | 5 | 8 | 4 | 3 |\n\n总重量 = 3+5+2+7+4+6+1+8+3+9+2+5 = **55 > 30**，所以不能全装，必须舍弃一部分。\n总价值 = 4+5+3+7+4+6+2+9+5+8+4+3 = **60**。\n\n## 二、转化为\"最少舍弃多少价值\"\n\n设舍弃集合 S，则需 weight(S) ≥ 55 − 30 = 25，且要 min value(S)。\n即：最大"
+  }
+ ]
+}

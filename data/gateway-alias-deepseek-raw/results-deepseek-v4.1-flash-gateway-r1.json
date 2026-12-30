@@ -1,0 +1,49 @@
+{
+ "name": "deepseek-v4.1-flash-gateway-r1",
+ "model": "alibaba/qwen4-35b-a3b",
+ "mode": "api",
+ "endpoint": "https://tok.h89.cn/v1",
+ "temp": 0.6,
+ "top_p": 0.9,
+ "max_tokens": 65536,
+ "gt": {
+  "T2": 151,
+  "T3": 38
+ },
+ "ts": "2026-12-30 21:05:41",
+ "results": [
+  {
+   "task": "T1-表达式解析",
+   "ok": true,
+   "detail": "15/15 通过",
+   "wall_s": 8.8,
+   "finish": "stop",
+   "prompt_tokens": 264,
+   "completion_tokens": 1250,
+   "tok_per_s": 141.3,
+   "answer_tail": "s += 1\n            return value\n\n        raise ValueError(f\"意外的标记: {token!r}\")\n\n    result = parse_expression()\n\n    if pos != len(tokens):\n        raise ValueError(\"表达式包含多余内容\")\n\n    return result\n```"
+  },
+  {
+   "task": "T2-二进制串计数",
+   "ok": true,
+   "detail": "FINAL=151 真值=151",
+   "wall_s": 10.0,
+   "finish": "stop",
+   "prompt_tokens": 80,
+   "completion_tokens": 1586,
+   "tok_per_s": 159.2,
+   "answer_tail": " | 12 | 49 |\n| 13 | 28 | 21 | 16 | 65 |\n| 14 | 37 | 28 | 21 | 86 |\n| 15 | 49 | 37 | 28 | 114 |\n| 16 | 65 | 49 | 37 | 151 |\n\n因此长度为 \\(16\\) 的合法二进制串共有\n\n\\[\nA_{16}+B_{16}+C_{16}=65+49+37=151.\n\\]\n\nFINAL: 151"
+  },
+  {
+   "task": "T3-01背包",
+   "ok": true,
+   "detail": "FINAL=38 真值=38",
+   "wall_s": 13.5,
+   "finish": "stop",
+   "prompt_tokens": 156,
+   "completion_tokens": 2135,
+   "tok_per_s": 158.6,
+   "answer_tail": "：\n3+2+1+8+3+2=19，不超过容量30。\n\n因此任意方案总价值都满足：\n总价值 = 总重量 + 总增量 ≤ 30 + 8 = 38。\n\n下面验证可以达到38：\n选取正增量物品1、3、7、8、9、11号，重量19，价值27；\n再加入零增量物品2号和6号，重量5+6=11，价值5+6=11。\n总重量为19+11=30，总价值为27+11=38。\n\n所以最大总价值为38。\n\nFINAL: 38"
+  }
+ ]
+}

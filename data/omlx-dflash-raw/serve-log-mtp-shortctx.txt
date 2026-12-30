@@ -1,0 +1,12 @@
+# oMLX+DFlash 短上下文（三题 @3072 + T3@64K）serve 日志摘录
+# 来源：mac-studio ~/bench-glimmer-qwen4/omlx-q4-dflash-serve.log（未入库）
+# 对应 JSON：results-qwen4_omlx_dflash.json（T1/T2/T3@3072）、results-qwen4_omlx_dflash_t3_64k.json（T3@64K）
+# MTP[0]=预热 MTP[1]=T1 MTP[2]=T2 MTP[3]=T3@3072（截断）MTP[4]=T3@64K；drafter 开销取 timing 里 mtp/backbone
+DFlash enabled for Qwen4-35B-A3B-8bit as a batched drafter, draft=/Users/chen/omlx-dflash-q4
+DFlash drafter quantized: 47 linear layers at 4 bits (group 64)
+DFlash drafter loaded: path=/Users/chen/omlx-dflash-q4 kind=dflash2 block=4 adaptive=True target_layers=[19, 23, 27, 31, 35]
+MTP[0] finish=length tokens=16 cycles=4 tok/cycle=4.00 accept=10/11 (90.9%) depth[d1=4/4,d2=4/4,d3=2/3,d4=0/0,d5=0/0,d6=0/0,d7=0/0] emits[init=2,draft=10,bonus=3,verify=1] timing[backbone=1954.3ms mtp=596.1ms sample=0.1ms cache=1.5ms]
+MTP[1] finish=stop tokens=2084 cycles=614 tok/cycle=3.39 accept=1136/1357 (83.7%) depth[d1=447/526,d2=367/443,d3=305/365,d4=6/9,d5=5/6,d6=3/5,d7=3/3] d0=22 copy=331/752 in 70 emits[init=2,draft=1467,bonus=368,verify=247] timing[backbone=8888.1ms mtp=542.7ms sample=10.0ms cache=159.7ms]
+MTP[2] finish=stop tokens=3047 cycles=801 tok/cycle=3.80 accept=2179/2438 (89.4%) depth[d1=687/766,d2=604/682,d3=536/601,d4=99/113,d5=92/99,d6=85/92,d7=76/85] d0=3 copy=65/178 in 32 emits[init=2,draft=2244,bonus=521,verify=280] timing[backbone=7817.2ms mtp=91.6ms sample=12.7ms cache=204.8ms]
+MTP[3] finish=length tokens=3072 cycles=893 tok/cycle=3.44 accept=2049/2564 (79.9%) depth[d1=680/869,d2=445/581,d3=358/440,d4=178/217,d5=153/178,d6=126/153,d7=109/126] d0=3 copy=128/225 in 21 emits[init=2,draft=2177,bonus=367,verify=526] timing[backbone=9215.1ms mtp=72.7ms sample=14.7ms cache=255.6ms]
+MTP[4] finish=stop tokens=11554 cycles=2540 tok/cycle=4.55 accept=8423/9763 (86.3%) depth[d1=1987/2285,d2=1679/1984,d3=1407/1676,d4=1000/1166,d5=876/1000,d6=776/876,d7=698/776] d0=7 copy=589/1368 in 248 emits[init=2,draft=9012,bonus=1046,verify=1494] timing[backbone=30532.1ms mtp=485.9ms sample=45.4ms cache=714.5ms]

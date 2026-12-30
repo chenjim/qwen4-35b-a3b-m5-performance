@@ -1,0 +1,49 @@
+{
+ "name": "qwen4_omlx_dflash",
+ "model": "Qwen4-35B-A3B-8bit",
+ "mode": "api",
+ "endpoint": "http://127.0.0.1:18905/v1",
+ "temp": 0.6,
+ "top_p": 0.9,
+ "max_tokens": 3072,
+ "gt": {
+  "T2": 151,
+  "T3": 38
+ },
+ "ts": "2026-12-30 19:52:37",
+ "results": [
+  {
+   "task": "T1-表达式解析",
+   "ok": true,
+   "detail": "15/15 通过",
+   "wall_s": 9.8,
+   "finish": "stop",
+   "prompt_tokens": 259,
+   "completion_tokens": 2083,
+   "tok_per_s": 212.3,
+   "answer_tail": "   return inner\n        raise ValueError('意外的记号: %r' % (kind,))\n\n    result = parse_expr()\n    if peek() != 'end':\n        raise ValueError('表达式结尾存在多余内容: %r' % (tokens[pos][0],))\n    return result\n```"
+  },
+  {
+   "task": "T2-二进制串计数",
+   "ok": true,
+   "detail": "FINAL=151 真值=151",
+   "wall_s": 8.5,
+   "finish": "stop",
+   "prompt_tokens": 72,
+   "completion_tokens": 3046,
+   "tok_per_s": 357.7,
+   "answer_tail": "出 $T_n=T_{n-2}+T_{n-3}$：\n\n$5=3+2,\\;7=4+3,\\;9=5+4,\\;12=7+5,\\;16=9+7,\\;21=12+9,\\;28=16+12,\\;37=21+16,\\;49=28+21,\\;65=37+28,\\;86=49+37,\\;114=65+49$\n\n以及 $T_{16}=T_{14}+T_{13}=86+65=151$，与表格一致。\n\nFINAL: 151"
+  },
+  {
+   "task": "T3-01背包",
+   "ok": false,
+   "detail": "无 FINAL 行(可能截断)",
+   "wall_s": 10.0,
+   "finish": "length",
+   "prompt_tokens": 151,
+   "completion_tokens": 3072,
+   "tok_per_s": 306.8,
+   "answer_tail": "1.00 | 1.00 | 1.00 | 1.125 | 1.333 | 1.5 | 1.667 | 2.0 | 2.0 |\n\n舍弃物品时，比率越低越\"划算\"（丢同样重量损失价值最少）。\n\n## 第二步：贪心构造舍弃方案（下界估计）\n\n按比率从小到大累加，直到重量达到 25：\n\n- 取 12：重 5，值 3\n- 取 10：重 14，值 11\n- 取 4：重 21，值 18\n- 取 5：重 **25"
+  }
+ ]
+}

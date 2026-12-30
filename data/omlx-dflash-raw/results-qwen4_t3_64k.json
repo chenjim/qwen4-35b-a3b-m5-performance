@@ -1,0 +1,27 @@
+{
+ "name": "qwen4_t3_64k",
+ "model": "ddalcu/Qwen4-35B-A3B-MLX-Serve-8bit",
+ "mode": "api",
+ "endpoint": "http://127.0.0.1:11236/v1",
+ "temp": 0.6,
+ "top_p": 0.9,
+ "max_tokens": 65536,
+ "gt": {
+  "T2": 151,
+  "T3": 38
+ },
+ "ts": "2026-12-30 16:26:43",
+ "results": [
+  {
+   "task": "T3-01背包",
+   "ok": true,
+   "detail": "FINAL=38 真值=38",
+   "wall_s": 50.7,
+   "finish": "stop",
+   "prompt_tokens": 151,
+   "completion_tokens": 8798,
+   "tok_per_s": 173.5,
+   "answer_tail": "。\n\n## 验证方案\n\n保留物品：1、2、3、6、7、8、9、11\n\n- 重量：3+5+2+6+1+8+3+2 = **30**（正好装满）\n- 价值：4+5+3+6+2+9+5+4 = **38**\n\n（用 0-1 背包动态规划逐件递推，最终 f[30] 同样得到 38；例如加入第 11 件时 f[30] = f[28]+4 = 34+4 = 38，第 12 件无法改进。）\n\nFINAL: 38"
+  }
+ ]
+}

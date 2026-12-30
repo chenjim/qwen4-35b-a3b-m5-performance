@@ -1,0 +1,28 @@
+{
+  "size_k": 180,
+  "prompt_tokens": 183717,
+  "files_used": 31,
+  "model": "ddalcu/Qwen4-35B-A3B-MLX-Serve-8bit",
+  "runs": {
+    "cold": {
+      "ttft_s": 27.77,
+      "total_s": 40.0,
+      "completion_tokens": 2048,
+      "prompt_tokens_usage": 183921,
+      "chars": 7928,
+      "finish": "length",
+      "decode_tps": 167.3,
+      "prefill_tps": 6623.3
+    },
+    "warm": {
+      "ttft_s": 0.11,
+      "total_s": 13.17,
+      "completion_tokens": 2048,
+      "prompt_tokens_usage": 183921,
+      "chars": 6905,
+      "finish": "length",
+      "decode_tps": 156.7,
+      "prefill_tps": 1723367.3
+    }
+  }
+}

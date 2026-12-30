@@ -1,0 +1,25 @@
+{
+  "size_k": 64,
+  "prompt_tokens": 64957,
+  "files_used": 21,
+  "runs": {
+    "cold": {
+      "ttft_s": 12.24,
+      "total_s": 21.62,
+      "completion_tokens": 1325,
+      "chars": 4269,
+      "finish": "stop",
+      "decode_tps": 141.1,
+      "prefill_tps": 5307.3
+    },
+    "warm": {
+      "ttft_s": 1.09,
+      "total_s": 7.48,
+      "completion_tokens": 1336,
+      "chars": 4473,
+      "finish": "stop",
+      "decode_tps": 209.0,
+      "prefill_tps": 59622.0
+    }
+  }
+}

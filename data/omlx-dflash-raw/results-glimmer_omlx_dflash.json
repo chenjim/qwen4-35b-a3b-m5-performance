@@ -1,0 +1,49 @@
+{
+ "name": "glimmer_omlx_dflash",
+ "model": "Glimmer-1.5-30B-MLX-4bit",
+ "mode": "api",
+ "endpoint": "http://127.0.0.1:18900/v1",
+ "temp": 0.6,
+ "top_p": 0.9,
+ "max_tokens": 3072,
+ "gt": {
+  "T2": 151,
+  "T3": 38
+ },
+ "ts": "2026-12-30 17:42:24",
+ "results": [
+  {
+   "task": "T1-表达式解析",
+   "ok": true,
+   "detail": "15/15 通过",
+   "wall_s": 24.4,
+   "finish": "length",
+   "prompt_tokens": 373,
+   "completion_tokens": 3072,
+   "tok_per_s": 125.8,
+   "answer_tail": "ontinue\n        if c in '+-*/()':\n            tokens.append((c, c))\n            i += 1\n            continue\n        raise ValueError(f\"invalid character: {c!r}\")\n    if not tokens:\n        raise Value"
+  },
+  {
+   "task": "T2-二进制串计数",
+   "ok": true,
+   "detail": "FINAL=151 真值=151",
+   "wall_s": 17.6,
+   "finish": "length",
+   "prompt_tokens": 205,
+   "completion_tokens": 3072,
+   "tok_per_s": 174.9,
+   "answer_tail": "4 =3\nb5 = a4 =2\nc5 = b4 =2 OK\n\nn6:\na6 = b5 + c5 =4\nb6 = a5 =3\nc6 = b5 =2 OK\n\nn7:\na7 = b6 + c6 =5\nb7 = a6 =4\nc7 = b6 =3 OK\n\nn8:\na8 = b7 + c7 =7\nb8 = a7 =5\nc8 = b7 =4 OK\n\nn9:\na9 = b8 + c8 =9\nb9 = a8 =7\n"
+  },
+  {
+   "task": "T3-01背包",
+   "ok": false,
+   "detail": "无 FINAL 行(可能截断)",
+   "wall_s": 10.9,
+   "finish": "length",
+   "prompt_tokens": 276,
+   "completion_tokens": 3072,
+   "tok_per_s": 282.5,
+   "answer_tail": "6)=26\nc27: max(23, dp21+6=23+6=29)=29\nc28: max(23, dp22+6=23+6=29)=29\nc29: max(23, dp23+6=23+6=29)=29\nc30: max(23, dp24+6=23+6=29)=29\n\ndp after 6:\n0:0\n1:0\n2:3\n3:4\n4:4\n5:7\n6:7\n7:8\n8:9\n9:11\n10:12\n11:13\n"
+  }
+ ]
+}

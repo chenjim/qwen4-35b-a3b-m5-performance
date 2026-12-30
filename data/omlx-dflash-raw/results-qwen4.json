@@ -1,0 +1,49 @@
+{
+ "name": "qwen4",
+ "model": "ddalcu/Qwen4-35B-A3B-MLX-Serve-8bit",
+ "mode": "api",
+ "endpoint": "http://127.0.0.1:11236/v1",
+ "temp": 0.6,
+ "top_p": 0.9,
+ "max_tokens": 3072,
+ "gt": {
+  "T2": 151,
+  "T3": 38
+ },
+ "ts": "2026-12-30 15:33:03",
+ "results": [
+  {
+   "task": "T1-表达式解析",
+   "ok": true,
+   "detail": "15/15 通过",
+   "wall_s": 12.9,
+   "finish": "stop",
+   "prompt_tokens": 259,
+   "completion_tokens": 2219,
+   "tok_per_s": 172.2,
+   "answer_tail": "右括号\")\n            pos += 1\n            return v\n        raise ValueError(\"意外的记号 %r\" % (t,))\n\n    result = parse_expr()\n    if pos != ntok:\n        raise ValueError(\"表达式末尾存在多余内容\")\n    return result\n```"
+  },
+  {
+   "task": "T2-二进制串计数",
+   "ok": true,
+   "detail": "FINAL=151 真值=151",
+   "wall_s": 10.2,
+   "finish": "stop",
+   "prompt_tokens": 72,
+   "completion_tokens": 2410,
+   "tok_per_s": 235.2,
+   "answer_tail": "_{n-2}+T_{n-3}$（Padovan 型）：\n$151 = T_{14}+T_{13} = 86+65$ ✓\n\n另外小情形可手验：n=3 时 8 个串中去掉含 `11` 的 011、110、111 和含 `000` 的 000，剩 4 个（001、010、100、101），与表中一致 ✓\n\n所以 16 位串中共有 65 + 49 + 37 = 151 个满足条件。\n\nFINAL: 151"
+  },
+  {
+   "task": "T3-01背包",
+   "ok": false,
+   "detail": "无 FINAL 行(可能截断)",
+   "wall_s": 14.2,
+   "finish": "length",
+   "prompt_tokens": 151,
+   "completion_tokens": 3072,
+   "tok_per_s": 216.9,
+   "answer_tail": ""
+  }
+ ]
+}

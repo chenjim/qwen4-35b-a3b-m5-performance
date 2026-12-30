@@ -1,0 +1,49 @@
+{
+ "name": "deepseek-v4.1-flash-gateway-r3",
+ "model": "alibaba/qwen4-35b-a3b",
+ "mode": "api",
+ "endpoint": "https://tok.h89.cn/v1",
+ "temp": 0.6,
+ "top_p": 0.9,
+ "max_tokens": 65536,
+ "gt": {
+  "T2": 151,
+  "T3": 38
+ },
+ "ts": "2026-12-30 21:07:44",
+ "results": [
+  {
+   "task": "T1-表达式解析",
+   "ok": true,
+   "detail": "15/15 通过",
+   "wall_s": 8.5,
+   "finish": "stop",
+   "prompt_tokens": 264,
+   "completion_tokens": 1307,
+   "tok_per_s": 153.1,
+   "answer_tail": "       raise ValueError(f\"Unexpected token: {token!r}\")\n\n    result = parse_expression()\n    if pos != len(tokens):\n        raise ValueError(f\"Unexpected token: {tokens[pos]!r}\")\n    return result\n```"
+  },
+  {
+   "task": "T2-二进制串计数",
+   "ok": true,
+   "detail": "FINAL=151 真值=151",
+   "wall_s": 9.4,
+   "finish": "stop",
+   "prompt_tokens": 80,
+   "completion_tokens": 1756,
+   "tok_per_s": 186.6,
+   "answer_tail": "6 | 12 | 9 | 37 |\n| 12 | 21 | 16 | 12 | 49 |\n| 13 | 28 | 21 | 16 | 65 |\n| 14 | 37 | 28 | 21 | 86 |\n| 15 | 49 | 37 | 28 | 114 |\n| 16 | 65 | 49 | 37 | 151 |\n\n所以长度为 16 的满足条件的二进制串共有 \\(151\\) 个。\n\nFINAL: 151"
+  },
+  {
+   "task": "T3-01背包",
+   "ok": true,
+   "detail": "FINAL=38 真值=38",
+   "wall_s": 43.5,
+   "finish": "stop",
+   "prompt_tokens": 156,
+   "completion_tokens": 10300,
+   "tok_per_s": 236.5,
+   "answer_tail": "9&31&32&33&34&34&36&37&38\n\\end{array}\n\\]\n\n因此最大总价值为 \\(dp[30]=38\\)。\n\n对应的一个最优选取方案是选择物品：\n\n\\[\n1,\\ 3,\\ 4,\\ 5,\\ 7,\\ 8,\\ 9,\\ 11\n\\]\n\n其总重量为：\n\n\\[\n3+2+7+4+1+8+3+2=30\n\\]\n\n总价值为：\n\n\\[\n4+3+7+4+2+9+5+4=38\n\\]\n\nFINAL: 38"
+  }
+ ]
+}

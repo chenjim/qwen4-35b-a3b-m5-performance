@@ -1,2 +1,4 @@
 # 录屏原片不入库，只保留 data/ 下解析后的统计数据
 macmon/*.mp4
+__pycache__/
+*.pyc

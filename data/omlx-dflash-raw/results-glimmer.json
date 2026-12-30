@@ -1,0 +1,47 @@
+{
+ "name": "glimmer",
+ "model": "/Users/chen/.mlx-serve/models/mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit",
+ "mode": "local",
+ "endpoint": "mlx-lm",
+ "temp": 0.6,
+ "top_p": 0.9,
+ "max_tokens": 3072,
+ "gt": {
+  "T2": 151,
+  "T3": 38
+ },
+ "ts": "2026-12-30 15:36:43",
+ "results": [
+  {
+   "task": "T1-表达式解析",
+   "ok": true,
+   "detail": "15/15 通过",
+   "wall_s": 72.0,
+   "prompt_tokens": 374,
+   "completion_tokens": 2988,
+   "tok_per_s": 41.5,
+   "answer_tail": "        else:\n                left = left - right\n        return left\n\n    result = parse_expr()\n    if pos != len(tokens):\n        raise ValueError(\"Unexpected trailing tokens\")\n    return result\n```"
+  },
+  {
+   "task": "T2-二进制串计数",
+   "ok": true,
+   "detail": "FINAL=151 真值=151",
+   "wall_s": 72.7,
+   "prompt_tokens": 206,
+   "completion_tokens": 3073,
+   "tok_per_s": 42.3,
+   "answer_tail": "ce derivation.\n\nLet's write detailed:\n\n- 任意合法串最后一位要么是1，要么是0.\n- 若以1结尾，前一位不能是1，所以前一位必须为0 (或长度1). So...\n- 若以恰好一个0结尾...\n- 若以恰好两个0结尾...\n\nNeed careful: A_{n+1}=B_n+C_n because append 1 to string ending with"
+  },
+  {
+   "task": "T3-01背包",
+   "ok": false,
+   "detail": "无 FINAL 行(可能截断)",
+   "wall_s": 63.1,
+   "prompt_tokens": 277,
+   "completion_tokens": 3073,
+   "tok_per_s": 48.7,
+   "answer_tail": "' = max(dp[c], dp[c-1]+2)\nCompute sequentially using old dp.\nc0:0\nc1: max(0, dp0+2=2)=2\nc2: max(3, dp1+2=2)=3\nc3: max(4, dp2+2=5)=5\nc4: max(4, dp3+2=6)=6\nc5: max(7, dp4+2=6)=7\nc6: max(7, dp5+2=9)=9\nc7"
+  }
+ ],
+ "load_s": 2.6
+}
